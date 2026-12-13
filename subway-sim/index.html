@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Seventh Avenue Local — Subway Driving Simulator</title>
+<link rel="stylesheet" href="src/style.css" />
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="hud-tl"><div class="lbl">SOUTHBOUND LOCAL · 1</div><div id="h-next" class="big">—</div><div id="h-dist" class="mid">—</div>
+    <div id="h-prog"><div id="h-bar"></div><div id="h-ticks"></div></div></div>
+  <div id="hud-tr"><div class="row"><span class="lbl">TIME</span><span id="h-clock">—</span></div><div class="row"><span class="lbl">SCHED</span><span id="h-sched">—</span></div>
+    <div class="row"><span class="lbl">ABOARD</span><span id="h-pax">—</span></div><div class="row"><span class="lbl">COMFORT</span><span id="h-comfort">—</span></div><div class="row"><span class="lbl">SCORE</span><span id="h-score">—</span></div></div>
+  <div id="hud-bl"><div id="h-speed">0</div><div class="lbl">MPH · LIMIT <span id="h-limit">30</span></div><div id="h-notch"></div></div>
+  <div id="h-msg"></div>
+  <div id="h-keys">W/S lever · SPACE emergency · O/C doors · X back up · 1 cab 2 car 3 outside · H hide HUD · M mute · click to look</div>
+</div>
+<div id="start" class="panel"><h1>Seventh Avenue Local</h1><p>Drive a southbound 1 local from <b>34 St–Penn Station</b> to <b>14 St</b>: about 1.6 km under Seventh Avenue, with four station stops.</p>
+  <ul><li><b>W / S</b> or <b>↑ / ↓</b> moves the combined power/brake lever (P4…C…B4). <b>Space</b> is the emergency brake.</li><li>Stop with the front of the train at the white <b>10</b> marker, then press <b>O</b> to open the doors. Press <b>C</b> to close them when boarding is finished.</li>
+  <li>Limits: 30 mph in the tunnels and 20 mph along the platforms. The automatic safety system brakes the train if you overspeed.</li><li>Accelerate and brake smoothly: passengers rate your comfort.</li></ul>
+  <button id="go">Start service</button><div class="small">Controls and safety systems are fictional and simplified.</div></div>
+<div id="results" class="panel hidden"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
