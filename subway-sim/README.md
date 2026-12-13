@@ -30,6 +30,10 @@ Fictional automatic safety system: 30 mph in the tunnels and 20 mph while any pa
 
 All geometry is in metres. Station centres sit on their named cross streets on the Manhattan grid, at about 80.5 m per block (20 blocks ≈ 1 mile). This gives spacings of about 483 m, 402 m, 402 m and 322 m, and a total of about 1.61 km. **These figures are approximations:** the real platform centres are offset from their streets by up to about 50 m. Platforms are 172 m long, to fit ten 51-ft R62A-style cars (162 m). The gentle curves (radius over 1 km) and the ≤2 % dips between stations are fictionalised.
 
+## Open-air section (fictional)
+
+Between 23 St and 18 St the line comes up into a short open cutting, about 170 m from portal to portal. It isn't real: the actual 1 line is underground the whole way here. The cutting has retaining walls with graffiti, chain-link fences, overbridges carrying 21 St and 20 St, streets with moving traffic, buildings with rooftop water tanks, a sky, and sunlight with shadows. Exposure adapts gradually when you leave or enter the tunnel, and the sound changes outdoors (less echo, traffic noise). Sunlight is confined to the area around the cutting, so it never leaks into the tunnels.
+
 ## Files
 
 - `src/route.js`: station positions, the track centreline (curves and gradients) and the spacing notes
@@ -40,6 +44,7 @@ All geometry is in metres. Station centres sit on their named cross streets on t
 - `src/sim.js`: physics (jerk-limited traction and braking, resistance, gradients), safety logic, timetable and scoring
 - `src/passengers.js`: articulated passengers with destinations, door queues, boarding and alighting
 - `src/audio.js`: procedural Web Audio sound (motors, rolling noise, rail joints, flange and brake squeal, reverb, doors, chime, ambience, ventilation). Announcements use the browser's speech synthesis.
+- `src/outdoor.js`: the open cutting, street level, buildings, bridges, traffic, sky and sun
 - `src/textures.js`: procedurally generated canvas textures (tiles, mosaics, concrete, brick, brushed steel, signs, ads)
 
 ## Notes and limitations

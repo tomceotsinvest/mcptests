@@ -13,6 +13,13 @@ import { Sim, NOTCH_LABEL, fmtClock } from './sim.js';
 import { Passengers } from './passengers.js';
 import { Audio } from './audio.js';
 import { setAniso } from './textures.js';
+import { buildOutdoor, outdoorness } from './outdoor.js';
+import { CUT } from './route.js';
+// Out-of-frustum = unlit for directional/spot shadows, so sunlight never leaks into the tunnels
+// beyond the sun's shadow box (inside the box, tunnel ceilings cast the shadow).
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {\n\t\tfloat shadow = 1.0;',
+  'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {\n\t\tfloat shadow = 0.0;');
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
@@ -40,6 +47,10 @@ const cab = new Cab(train.cars[0]);
 const sim = new Sim();
 const pax = new Passengers(scene, train, stations);
 const audio = new Audio();
+const outdoor = buildOutdoor(scene);
+scene.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+const FOG_DARK = new THREE.Color(0x060505), FOG_DAY = new THREE.Color(0xb4c0cb);
+let exposure = 1.05, oCamS = 0;
 // pool of station lights shared by the two stations nearest the train (constant light count = no shader recompiles)
 const pool = []; for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xf2f4ff, 0, 34, 1.7); scene.add(l); pool.push(l); }
 // interior light following the passenger-view car
@@ -187,11 +198,18 @@ function updateLights(dt) {
   let k = 0;
   for (const n of near) for (const p of n.x.lights) { const l = pool[k++]; if (!l) break; l.position.copy(p); l.intensity = n.d < 400 ? 22 * n.x.S.lux : 0; }
   const inSt = stationAt(s + 30, 0) || stationAt(s - 10, 0);
-  envI += ((inSt ? 0.42 : 0.12) - envI) * Math.min(1, dt * 1.2); scene.environmentIntensity = envI;
-  hemi.intensity = inSt ? 0.45 : 0.18;
+  // daylight: camera outdoorness drives eye adaptation + haze; train outdoorness drives sky fill on the train
+  const oCam = outdoorness(-camera.position.z); oCamS += (oCam - oCamS) * Math.min(1, dt * 1.5);
+  const oTrain = Math.max(0, Math.min(s, CUT.b) - Math.max(s - TRAIN_LEN, CUT.a)) / TRAIN_LEN;
+  const nearCut = -camera.position.z > CUT.a - 260 && -camera.position.z < CUT.b + 260;
+  outdoor.sun.intensity = nearCut ? 5.5 : 0; outdoor.update(dt, camera.position, nearCut);
+  exposure += ((1.05 - 0.42 * oCamS) - exposure) * Math.min(1, dt * 0.9); renderer.toneMappingExposure = exposure;
+  scene.fog.color.copy(FOG_DARK).lerp(FOG_DAY, oCamS); scene.fog.density = 0.0105 - 0.0072 * oCamS;
+  envI += ((inSt ? 0.42 : 0.12) + 0.5 * Math.max(oCamS, oTrain) - envI) * Math.min(1, dt * 1.2); scene.environmentIntensity = envI;
+  hemi.intensity = (inSt ? 0.45 : 0.18) + 0.9 * oTrain;
   paxLight.intensity = view === 'pax' ? 1.2 : 0;
   cab.reflMat.opacity = inSt ? 0.25 : 0.6;
-  return { inTunnel: !inSt, stationNear: Math.max(0, 1 - near[0].d / 120) * (sim.atStation ? 1 : 0.7) };
+  return { outdoor: oCamS, inTunnel: !inSt && oCamS < 0.5, stationNear: Math.max(0, 1 - near[0].d / 120) * (sim.atStation ? 1 : 0.7) };
 }
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000) * TS; last = now; frame++;

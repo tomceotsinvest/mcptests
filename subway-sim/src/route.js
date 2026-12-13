@@ -17,6 +17,9 @@ export const STATIONS = [
   const c = (34 - st.street) * BLOCK_M;
   return { ...st, center: c, start: c - PLATFORM_LEN / 2, end: c + PLATFORM_LEN / 2, stop: c + PLATFORM_LEN / 2 - 4 };
 });
+// Fictional open-air cutting between 23 St and 18 St (the real line is underground here).
+export const CUT = { a: 1000, b: 1172, wallTop: 9 };
+export const inCut = s => s > CUT.a && s < CUT.b;
 export const ROUTE_START = STATIONS[0].start - 140;
 export const ROUTE_END = STATIONS[4].end + 160;
 

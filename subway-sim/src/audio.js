@@ -34,7 +34,10 @@ export class Audio {
     this.ventG = gain(0.05); chain(loop(this.brown), filt('lowpass', 300), this.ventG, this.master);
     this.ambF = filt('bandpass', 520, 0.9); this.ambG = gain(); chain(loop(this.brown), this.ambF, this.ambG, this.bus);
     this.ambLfo = C.createOscillator(); this.ambLfo.frequency.value = 0.3; const lg = gain(0.4); this.ambLfo.connect(lg); lg.connect(this.ambF.frequency); this.ambLfo.start();
-    this.filt = filt; this.gain = gain; this.ok = true;
+    // city traffic outside the cut
+    this.cityG = gain(); chain(loop(this.brown), filt('lowpass', 650), this.cityG, this.master);
+    this.cityHiG = gain(); chain(loop(this.white), filt('bandpass', 1200, 0.4), this.cityHiG, this.master);
+    this.filt = filt; this.gain = gain; this.ok = true; this.hornT = 6;
   }
   burst(f0, dur, vol, type = 'bandpass', q = 1) {
     const C = this.ctx, s = C.createBufferSource(); s.buffer = this.white; const b = this.filt(type, f0, q), g = this.gain(0);
@@ -72,7 +75,10 @@ export class Audio {
     const braking = sim.notch < 0 && v > 0.05 ? -sim.notch / 5 : 0;
     set(this.brkG.gain, braking * Math.min(1, k * 2) * 0.06);
     set(this.bsqG.gain, braking && v < 3 && v > 0.1 ? 0.025 * braking * (1 - v / 3) : 0, 0.15); set(this.bsq.frequency, 1700 + v * 120);
-    set(this.wet.gain, env.inTunnel ? 0.55 : 0.28, 0.5);
+    const o = env.outdoor || 0;
+    set(this.wet.gain, (env.inTunnel ? 0.55 : 0.28) * (1 - 0.75 * o), 0.5);
+    set(this.cityG.gain, o * 0.22, 0.6); set(this.cityHiG.gain, o * 0.015, 0.6);
+    if (o > 0.6 && (this.hornT -= dt) < 0) { this.hornT = 8 + Math.random() * 14; const f = 380 + Math.random() * 120; this.tone(f, 0, 0.35, 0.05, 'square'); this.tone(f * 1.26, 0, 0.35, 0.04, 'square'); }
     set(this.ambG.gain, env.stationNear * 0.12, 0.5);
     set(this.ventG.gain, env.view === 'ext' ? 0.0 : 0.045);
     // rail joints: each axle of the lead car passes a joint every 11.9 m

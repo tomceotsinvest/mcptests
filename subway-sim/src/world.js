@@ -1,7 +1,7 @@
 // Shared geometry helpers + continuous track/tunnel environment.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pathAt, STATIONS, ROUTE_START, ROUTE_END } from './route.js';
+import { pathAt, STATIONS, ROUTE_START, ROUTE_END, CUT } from './route.js';
 import * as TX from './textures.js';
 
 // Cross-section (u = lateral metres, + = right/west, local SB track at u=0; y=0 is top of rail)
@@ -117,9 +117,12 @@ export function buildTrackAndTunnel(scene) {
   const gaps = [[s0, STATIONS[0].start]];
   for (let i = 0; i < 4; i++) gaps.push([STATIONS[i].end, STATIONS[i + 1].start]);
   gaps.push([STATIONS[4].end, s1]);
+  const tunnelSegs = gaps.flatMap(([a, b]) => (a < CUT.a && b > CUT.b) ? [[a, CUT.a], [CUT.b, b]] : [[a, b]]);
   const wallTex = TX.tex(TX.concrete({ base: [104, 98, 90] }), {});
+  wallTex.center.set(0.5, 0.5); wallTex.rotation = Math.PI / 2;
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.92, color: 0x9a948c });
-  const brickMat = new THREE.MeshStandardMaterial({ map: TX.tex(TX.brick(), {}), roughness: 0.95, color: 0x8a8682 });
+  const brickTex = TX.tex(TX.brick(), {}); brickTex.center.set(0.5, 0.5); brickTex.rotation = Math.PI / 2;
+  const brickMat = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.95, color: 0x8a8682 });
   const ceilMat = new THREE.MeshStandardMaterial({ map: TX.tex(TX.concrete({ base: [70, 66, 60], dirt: 2 }), {}), roughness: 0.95, color: 0x777777 });
   const colMat = new THREE.MeshStandardMaterial({ map: TX.tex(TX.grimePaint('#2c2a28', 256, 256, 2), {}), roughness: 0.7, metalness: 0.4 });
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 });
@@ -127,12 +130,12 @@ export function buildTrackAndTunnel(scene) {
   const beamGeo = new THREE.BoxGeometry(XS.wallR - XS.wallL, 0.32, 0.22); beamGeo.translate((XS.wallR + XS.wallL) / 2, XS.ceil - 0.16, 0);
   const colGeo = iBeamGeo(XS.ceil - XS.bed - 0.32, 0.26, 0.3); colGeo.translate(0, XS.bed, 0);
   const cols = [], beams = [], lamps = [], sigHeads = [], sigLens = [], blue = [];
-  for (const [a, b] of gaps) {
+  for (const [a, b] of tunnelSegs) {
     // right wall: concrete lower, brick-faced upper with a cable shelf
-    sweepChunks(group, [[XS.wallR, XS.bed], [XS.wallR, 2.6]], wallMat, a, b, { uv: [3, 3] });
-    sweepChunks(group, [[XS.wallR, 2.6], [XS.wallR, XS.ceil]], brickMat, a, b, { uv: [1.8, 2.4] });
-    sweepChunks(group, [[XS.wallL, XS.ceil], [XS.wallL, XS.bed]], wallMat, a, b, { uv: [3, 3] });
-    sweepChunks(group, [[XS.wallR, XS.ceil], [XS.wallL, XS.ceil]], ceilMat, a, b, { uv: [4, 4] });
+    sweepChunks(group, [[XS.wallR, XS.bed], [XS.wallR, 2.6]], wallMat, a, b, { uv: [3, 3], shadow: true });
+    sweepChunks(group, [[XS.wallR, 2.6], [XS.wallR, XS.ceil]], brickMat, a, b, { uv: [1.8, 2.4], shadow: true });
+    sweepChunks(group, [[XS.wallL, XS.ceil], [XS.wallL, XS.bed]], wallMat, a, b, { uv: [3, 3], shadow: true });
+    sweepChunks(group, [[XS.wallR, XS.ceil], [XS.wallL, XS.ceil]], ceilMat, a, b, { uv: [4, 4], shadow: true });
     // cables + a pipe along the right wall
     for (const [h, r] of [[1.55, 0.03], [1.68, 0.035], [1.8, 0.025], [1.9, 0.03]]) {
       const prof = []; for (let i = 0; i <= 6; i++) { const ang = i / 6 * Math.PI * 2; prof.push([XS.wallR - 0.06 + Math.cos(ang) * r, h + Math.sin(ang) * r]); }
@@ -145,8 +148,8 @@ export function buildTrackAndTunnel(scene) {
       beams.push({ s, u: 0 });
     }
     for (let s = a + 9; s < b - 4; s += 18) lamps.push({ s, u: XS.wallR - 0.08, y: 2.45 });
-    for (let s = a + 40; s < b - 20; s += 70) { sigHeads.push({ s, u: XS.colLocal + 0.25, y: 2.2 }); sigLens.push({ s, u: XS.colLocal + 0.25, y: 2.38, color: new THREE.Color(s > b - 100 ? 0xffaa00 : 0x00ff66) }); }
-    blue.push({ s: (a + b) / 2, u: XS.wallR - 0.1, y: 2.1 });
+    if (b - a > 60) for (let s = a + 40; s < b - 20; s += 70) { sigHeads.push({ s, u: XS.colLocal + 0.25, y: 2.2 }); sigLens.push({ s, u: XS.colLocal + 0.25, y: 2.38, color: new THREE.Color(s > b - 100 ? 0xffaa00 : 0x00ff66) }); }
+    if (b - a > 60) blue.push({ s: (a + b) / 2, u: XS.wallR - 0.1, y: 2.1 });
   }
   instanceAlong(group, colGeo, colMat, cols, { chunk: 60 });
   instanceAlong(group, beamGeo, colMat, beams, { chunk: 60 });
