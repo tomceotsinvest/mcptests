@@ -4,22 +4,22 @@
 const G = window.G, clamp = G.clamp, F = G.F, sh = G.shade, mk = G.mk, rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)];
 const SC = 0.5, PCAR = 90; // scene px per world px along the platform, platform scene car px
 // real carriage dimensions at 8 px/m
-const carL = L => L.t === 'nr' ? 162 : L.t === 'elz' ? 182 : (L.stock === 'S7' || L.stock === 'S8') ? 138 : 128;
-const carW = L => L.t === 'tube' && L.plat === 'deep' ? 21 : 23;
+const carL = L => Math.round(G.stockOf(L).len * 8);
+const carW = L => Math.round(G.stockOf(L).wid * 8);
 G.carL = carL; G.carW = carW;
 G.trains = []; G.tev = []; G.tscenes = new Map();
-const lenRU = L => L.mode.cars * (carL(L) + 3);
+const lenRU = L => G.nCars(L) * (carL(L) + 3);
 const stnOf = id => G.stnOrPortal(id);
 // a line end is a real terminus only if trains really terminate there; otherwise trains continue off the map
 const termName = (L, dir) => L.dest ? L.dest[dir > 0 ? 0 : 1] : null;
 const endIdx = (L, dir) => dir > 0 ? L.stops.length - 1 : 0;
 const realTerm = (L, dir) => { const st = L.stops[endIdx(L, dir)]; if (st.portal) return false; const n = termName(L, dir); return !n || stnOf(st.id).n === n; };
-G.destName = (L, dir) => termName(L, dir) || stnOf(L.stops[endIdx(L, dir)].id).n;
+G.destName = (L, dir, tr) => { const alt = tr && G.DEST_ALT[L.id] && G.DEST_ALT[L.id][dir > 0 ? 0 : 1]; if (alt) return alt[tr.id % alt.length]; return termName(L, dir) || stnOf(L.stops[endIdx(L, dir)].id).n; };
 const stopD = (L, j, dir) => { const half = lenRU(L) / 2; return clamp(L.stops[j].d + dir * half, Math.min(lenRU(L), L.D / 2), Math.max(L.D - lenRU(L), L.D / 2)); };
 G.trainStopD = stopD;
 G.initTransit = () => {
-  G.lines.forEach(L => { const perDir = clamp(Math.round(L.D / 8 / 2400), 1, 5); const n = perDir * 2; const real = L.stops.map((s, i) => i).filter(i => !L.stops[i].portal);
-    for (let i = 0; i < n; i++) { const dir = i % 2 ? -1 : 1; const si = real[Math.floor((Math.floor(i / 2) + .5) / perDir * real.length) % real.length]; const tr = { id: G.trains.length, line: L, si, s: stopD(L, si, dir), v: 0, dir, state: 'dwell', dw: 4 + rnd() * 25, dwT: 30, door: 0, vf: .92 + rnd() * .1, delay: 0, ann: 0 }; G.trains.push(tr); } });
+  G.lines.forEach(L => { const perDir = L.t === 'nr' ? Math.max(3, clamp(Math.round(L.D / 8 / 2400), 1, 5)) : clamp(Math.round(L.D / 8 / 2400), 1, 5); const n = perDir * 2, used = new Set(); const real = L.stops.map((s, i) => i).filter(i => !L.stops[i].portal);
+    for (let i = 0; i < n; i++) { const dir = i % 2 ? -1 : 1; const si = real[Math.floor((Math.floor(i / 2) + .5) / perDir * real.length) % real.length]; const tr = { id: G.trains.length, line: L, si, s: stopD(L, si, dir), v: 0, dir, state: 'dwell', dw: 4 + rnd() * 25, dwT: 30, door: 0, vf: .92 + rnd() * .1, delay: 0, ann: 0 }; const k = si + ':' + dir; if (used.has(k)) { tr.state = 'off'; tr.offT = 20 + i * 28 + rnd() * 20; } used.add(k); G.trains.push(tr); } });
 };
 const nextTgt = tr => { const L = tr.line, n = L.stops.length; if (tr.dir > 0 && tr.si >= n - 1) tr.dir = -1; else if (tr.dir < 0 && tr.si <= 0) tr.dir = 1; tr.nsi = tr.si + tr.dir; tr.tgt = stopD(L, tr.nsi, tr.dir); };
 const gapAhead = tr => { const L = tr.line; let g = 1e9; for (const o of G.trains) { if (o === tr || o.line !== L || o.dir !== tr.dir || o.state === 'off') continue; const d = (o.s - tr.s) * tr.dir; if (d > 0 && d < g) g = d; } return g; };
@@ -46,8 +46,8 @@ G.updateTransit = (dt) => {
   for (const tr of G.trains) stepTrain(tr, dt);
   const P = G.P; const evs = G.tev.splice(0); const sc = G.scene;
   for (const e of evs) { const tr = e.tr, L = tr.line; const stn = stnOf(L.stops[tr.si].id); const nst = stnOf(L.stops[tr.nsi != null ? tr.nsi : tr.si].id); const nm = nst.n;
-    if (P.train === tr) { if (e.type === 'arrive') { G.say(tr.term ? stn.n + '. This train terminates here. All change please.' : stn.n + '. Mind the gap between the train and the platform.'); G.sfx && G.sfx('doors_open'); const ch = stn.lines.filter(l => l !== L).map(l => l.n + (l.t === 'nr' ? '' : ' line')); if (ch.length && !tr.term) setTimeout(() => G.toast('Change here for ' + ch.slice(0, 5).join(', ')), 1800); } else if (e.type === 'depart' && tr.state !== 'off') { G.say('This is a ' + L.n + (L.t === 'nr' ? '' : ' line') + ' service to ' + G.destName(L, tr.dir) + '. The next station is ' + (nst.portal ? G.destName(L, tr.dir) : nm) + '.'); G.sfx && G.sfx('doors_close'); } else if (e.type === 'approach' && !nst.portal) G.say('The next station is ' + nm + '.'); else if (e.type === 'closing') { G.say('Stand clear of the doors, please.'); G.sfx && G.sfx('beep'); } else if (e.type === 'delay') G.say('We are being held at a red signal. We apologise for the delay to your journey.'); }
-    else if (sc && sc.pl && sc.pl.line === L && sc.pl.stn === stn.id) { if (e.type === 'arrive') G.say('The ' + L.n + (L.t === 'nr' ? '' : ' line') + ' train to ' + G.destName(L, tr.dir) + ' is now arriving. Mind the gap.'); else if (e.type === 'closing') G.sfx && G.sfx('beep'); } }
+    if (P.train === tr) { if (e.type === 'arrive') { G.say(tr.term ? stn.n + '. This train terminates here. All change please.' : stn.n + '. Mind the gap between the train and the platform.'); G.sfx && G.sfx('doors_open'); const ch = stn.lines.filter(l => l !== L).map(l => G.lineName(l)); if (ch.length && !tr.term) setTimeout(() => G.toast('Change here for ' + ch.slice(0, 5).join(', ')), 1800); } else if (e.type === 'depart' && tr.state !== 'off') { G.say('This is a ' + G.lineName(L) + ' service to ' + G.destName(L, tr.dir, tr) + '. The next station is ' + (nst.portal ? G.destName(L, tr.dir, tr) : nm) + '.'); G.sfx && G.sfx('doors_close'); } else if (e.type === 'approach' && !nst.portal) G.say('The next station is ' + nm + '.'); else if (e.type === 'closing') { G.say('Stand clear of the doors, please.'); G.sfx && G.sfx('beep'); } else if (e.type === 'delay') G.say('We are being held at a red signal. We apologise for the delay to your journey.'); }
+    else if (sc && sc.pl && sc.pl.stn === stn.id && (sc.pl.lines ? sc.pl.lines.includes(L) : sc.pl.line === L)) { if (e.type === 'arrive') G.say('The ' + G.lineName(L) + ' train to ' + G.destName(L, tr.dir, tr) + ' is now arriving. Mind the gap.'); else if (e.type === 'closing') G.sfx && G.sfx('beep'); } }
   if (P.train) { const tr = P.train; if (tr.state === 'off' && G.scene && G.scene.isTrain && !G.fade.block) { G.alight(tr, tr.si, true); return; } const p = tr.line.pos(tr.s, tr.dir); P.x = p[0]; P.y = p[1]; if (tr.term && tr.state === 'dwell' && tr.dw < 3.8 && G.scene && G.scene.isTrain && !G.fade.block) G.alight(tr, tr.si, true); }
 };
 // ---- world drawing of trains: each carriage hangs between two bogies on the track, so trains bend round curves without gaps
@@ -66,7 +66,7 @@ function drawCar(c, L, p, a, len, wid, head, tail, dir, lit, k) { c.save(); c.tr
   if (head) { c.fillStyle = cab; c.beginPath(); c.moveTo(len / 2 - 7, -wid / 2); c.quadraticCurveTo(len / 2 + 1, -wid / 2, len / 2 + 1, 0); c.quadraticCurveTo(len / 2 + 1, wid / 2, len / 2 - 7, wid / 2); c.closePath(); c.fill(); c.fillStyle = '#1a2230'; c.fillRect(len / 2 - 6, -wid / 2 + 3, 3, wid - 6); if (lit) { c.fillStyle = '#fff6c8'; c.fillRect(len / 2 - 1, -wid / 2 + 2, 1.5, 2.5); c.fillRect(len / 2 - 1, wid / 2 - 4.5, 1.5, 2.5); } }
   if (tail) { c.fillStyle = cab; c.beginPath(); c.moveTo(-len / 2 + 7, -wid / 2); c.quadraticCurveTo(-len / 2 - 1, -wid / 2, -len / 2 - 1, 0); c.quadraticCurveTo(-len / 2 - 1, wid / 2, -len / 2 + 7, wid / 2); c.closePath(); c.fill(); if (lit) { c.fillStyle = '#ff3030'; c.fillRect(-len / 2 - .5, -wid / 2 + 2, 1.5, 2.5); c.fillRect(-len / 2 - .5, wid / 2 - 4.5, 1.5, 2.5); } }
   c.restore(); }
-G.trainCars = (tr) => { const L = tr.line, n = L.mode.cars, cl = carL(L), out = []; for (let j = 0; j < n; j++) { const f = tr.s - tr.dir * (j * (cl + 3) + cl * .14), r = tr.s - tr.dir * (j * (cl + 3) + cl * .86); const pf = L.pos(f, tr.dir), pr = L.pos(r, tr.dir); const cx = (pf[0] + pr[0]) / 2, cy = (pf[1] + pr[1]) / 2; out.push({ x: cx, y: cy, a: Math.atan2(pf[1] - pr[1], pf[0] - pr[0]), lv: Math.max(pf[4], pr[4]), tun: pf[3] && pr[3] }); } return out; };
+G.trainCars = (tr) => { const L = tr.line, n = G.nCars(L), cl = carL(L), out = []; for (let j = 0; j < n; j++) { const f = tr.s - tr.dir * (j * (cl + 3) + cl * .14), r = tr.s - tr.dir * (j * (cl + 3) + cl * .86); const pf = L.pos(f, tr.dir), pr = L.pos(r, tr.dir); const cx = (pf[0] + pr[0]) / 2, cy = (pf[1] + pr[1]) / 2; out.push({ x: cx, y: cy, a: Math.atan2(pf[1] - pr[1], pf[0] - pr[0]), lv: Math.max(pf[4], pr[4]), tun: pf[3] && pr[3] }); } return out; };
 G.drawTrains = (c, cam, vw, vh, z, layer) => { const x0 = cam.x - vw / z / 2 - 1600, x1 = cam.x + vw / z / 2 + 1600, y0 = cam.y - vh / z / 2 - 1600, y1 = cam.y + vh / z / 2 + 1600;
   for (const tr of G.trains) { if (tr.state === 'off') continue; const L = tr.line; const hp = L.pos(tr.s, tr.dir); if (hp[0] < x0 || hp[0] > x1 || hp[1] < y0 || hp[1] > y1) continue;
     const cars = G.trainCars(tr), cl = carL(L), cw = carW(L), lit = tr.v > 1 || tr.state === 'dwell';
@@ -75,14 +75,14 @@ G.drawTrains = (c, cam, vw, vh, z, layer) => { const x0 = cam.x - vw / z / 2 - 1
 // time for a train to reach stop j (in its direction, or after reversing), from the simulation state
 const vAvg = L => L.mode.v * .55;
 G.arrivals = (id, n = 6, only, dirOnly) => { const out = []; for (const tr of G.trains) { const L = tr.line; if (only && L !== only) continue; const j = L.stops.findIndex(s => s.id === id); if (j < 0) continue; const D = L.stops[j].d; const dw = L.mode.dw[0] + 6;
-    if (tr.state === 'dwell' && tr.si === j) { if (!dirOnly || dirOnly === tr.dir) out.push({ tr, L, eta: 0, dir: tr.dir, dest: G.destName(L, tr.dir), delayed: tr.delayed, here: 1 }); continue; }
+    if (tr.state === 'dwell' && tr.si === j) { if (!dirOnly || dirOnly === tr.dir) out.push({ tr, L, eta: 0, dir: tr.dir, dest: G.destName(L, tr.dir, tr), delayed: tr.delayed, here: 1 }); continue; }
     let dir = tr.dir, t = 0, pos = tr.s;
     if (tr.state === 'off') { t = tr.offT; dir = -tr.dir; pos = dir > 0 ? 0 : L.D; }
     else if (tr.state === 'dwell') t = tr.dw;
     let dist = (D - pos) * dir; let between = Math.abs(j - tr.si);
     if (dist < 0 || (tr.state === 'dwell' && tr.si === endIdx(L, dir) && j !== tr.si)) { const end = dir > 0 ? L.D - pos : pos; const back = dir > 0 ? L.D - D : D; dist = end + back; t += realTerm(L, dir) ? 40 : 140; between = (dir > 0 ? L.stops.length - 1 - tr.si : tr.si) + Math.abs(endIdx(L, dir) - j); dir = -dir; }
     if (dirOnly && dirOnly !== dir) continue;
-    out.push({ tr, L, dir, eta: t + dist / vAvg(L) + between * dw, dest: G.destName(L, dir), delayed: tr.delayed }); }
+    out.push({ tr, L, dir, eta: t + dist / vAvg(L) + between * dw, dest: G.destName(L, dir, tr), delayed: tr.delayed }); }
   return out.sort((a, b) => a.eta - b.eta).slice(0, n); };
 G.etaTxt = e => e.eta < 4 ? 'Due' : e.eta < 60 ? Math.round(e.eta) + 's' : Math.round(e.eta / 60) + ' min';
 // ---- fares
@@ -120,7 +120,7 @@ G.hallScene = (stn) => { const k = 'h:' + stn.id; if (G.tscenes.has(k)) return G
 G.enterStation = (stn) => { const S = G.hallScene(stn); G.fadeTo(() => { G.enterScene(S, S.w / 2, S.h - 40, () => { const d = stn.door; G.leaveScene({ x: d.x + d.nx * 26, y: d.y + d.ny * 26 }); G.P.vx = G.P.vy = 0; }); G.P.a = -1.57; }); };
 G.platformMenu = (stn) => { const rows = []; stn.lines.forEach(L => { const j = L.stops.findIndex(s => s.id === stn.id); const A = G.destName(L, 1), B = G.destName(L, -1); rows.push({ t: L.n + ' line', d: L.loop ? 'Clockwise & anticlockwise' : (j < L.stops.length - 1 ? 'Towards ' + A : '') + (j > 0 && j < L.stops.length - 1 ? ' · ' : '') + (j > 0 ? 'Towards ' + B : ''), p: G.MODE[L.t].name, fn: () => { G.closeMenu(); G.fadeTo(() => G.gotoPlatform(stn, L)); return false; } }); }); G.menu(stn.n + ' — platforms', rows, { stay: true }); };
 // ---- platform scene (island platform, trains on both sides)
-G.platScene = (stn, L) => { const k = 'p:' + stn.id + ':' + L.id; if (G.tscenes.has(k)) return G.tscenes.get(k); const cars = L.mode.cars, TL = cars * PCAR, w = Math.max(780, TL + 200), h = 300, X0 = Math.round((w - TL) / 2), X1 = X0 + TL; const j = L.stops.findIndex(s => s.id === stn.id), stopD = L.stops[j].d; const S = new G.Scene(w, h, { name: stn.n + ' — ' + L.n, floor: 'platform' }); S.pl = { line: L, stn: stn.id }; S.floorCol = '#b9bcc0'; const tube = L.t === 'tube';
+G.platScene = (stn, L) => { const k = 'p:' + stn.id + ':' + L.id; if (G.tscenes.has(k)) return G.tscenes.get(k); const cars = G.nCars(L), TL = cars * PCAR, w = Math.max(780, TL + 200), h = 300, X0 = Math.round((w - TL) / 2), X1 = X0 + TL; const j = L.stops.findIndex(s => s.id === stn.id), stopD = L.stops[j].d; const S = new G.Scene(w, h, { name: stn.n + ' — ' + L.n, floor: 'platform' }); S.pl = { line: L, stn: stn.id }; S.floorCol = '#b9bcc0'; const tube = L.t === 'tube';
   S.deco(c => { // track areas
     for (const [y0, y1] of [[0, 78], [222, 300]]) { c.fillStyle = tube ? '#1d1f24' : '#33302c'; c.fillRect(0, y0, w, y1 - y0); c.fillStyle = '#2a2b30'; for (let x = 0; x < w; x += 12) c.fillRect(x, (y0 ? y0 + 20 : y1 - 62), 7, 42); c.fillStyle = '#8c9096'; const ty = y0 ? y0 + 28 : y1 - 52; c.fillRect(0, ty, w, 2); c.fillRect(0, ty + 26, w, 2); c.fillStyle = '#c8a040'; c.fillRect(0, ty + 12, w, 2); }
     // wall band + roundels
@@ -141,7 +141,7 @@ G.platScene = (stn, L) => { const k = 'p:' + stn.id + ':' + L.id; if (G.tscenes.
   S.drawBack = null; S.draw = c => { for (const tr of G.trains) { if (tr.line !== L) continue; const [bx0, bx1] = S.bx(tr); if (bx1 < -20 || bx0 > w + 20) continue; if (L.loop === 1 && tr.dir < 0) continue; const top = tr.dir > 0, ty = top ? 22 : 228; drawCarriages(c, tr, bx0, ty, top, TL / cars, cars); }
     // departures board
     const arr = G.arrivals(stn.id, 3, L); for (const bx of [w * .3, w * .7]) { c.fillStyle = '#0a0c10'; c.fillRect(bx - 70, 102, 140, 28); c.fillStyle = '#ffb020'; c.font = 'bold 7px monospace'; c.textAlign = 'left'; arr.forEach((a, i) => { c.fillText((i + 1) + ' ' + a.dest.slice(0, 18), bx - 66, 112 + i * 8 - 0); c.textAlign = 'right'; c.fillText(G.etaTxt(a), bx + 66, 112 + i * 8); c.textAlign = 'left'; }); } };
-  S.update = dt => { const P = G.P; const dyn = []; for (const tr of G.trains) { if (tr.line !== L || tr.state !== 'dwell' || tr.si !== j || tr.door < .5) continue; if (L.loop && tr.dir < 0) continue; const top = tr.dir > 0, [bx0, bx1] = S.bx(tr); dyn.push({ x: bx0 + 6, y: top ? 82 : 184, w: bx1 - bx0 - 12, h: 32, label: 'Board ' + L.n + ' — ' + G.destName(L, tr.dir) + (tr.delayed ? ' (delayed)' : ''), fn: () => G.boardTrain(tr, P.sx - bx0) }); } S.items = S.baseItems.concat(dyn); };
+  S.update = dt => { const P = G.P; const dyn = []; for (const tr of G.trains) { if (tr.line !== L || tr.state !== 'dwell' || tr.si !== j || tr.door < .5) continue; if (L.loop && tr.dir < 0) continue; const top = tr.dir > 0, [bx0, bx1] = S.bx(tr); dyn.push({ x: bx0 + 6, y: top ? 82 : 184, w: bx1 - bx0 - 12, h: 32, label: 'Board ' + L.n + ' — ' + G.destName(L, tr.dir, tr) + (tr.delayed ? ' (delayed)' : ''), fn: () => G.boardTrain(tr, P.sx - bx0) }); } S.items = S.baseItems.concat(dyn); };
   S.finish(); G.tscenes.set(k, S); return S; };
 function drawCarriages(c, tr, x0, y0, top, cw, n) { const L = tr.line, tube = L.t === 'tube', door = tr.door; for (let i = 0; i < n; i++) { const x = x0 + i * cw; c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + 3, y0 + 3, cw - 2, 44); c.fillStyle = tube ? '#c9ced4' : L.c; G.rr(c, x + 1, y0, cw - 3, 44, 5); c.fill(); if (tube) { c.fillStyle = L.c; c.fillRect(x + 3, y0 + 19, cw - 7, 5); } else { c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(x + 3, y0 + 20, cw - 7, 3); }
     c.fillStyle = '#2c3640'; c.fillRect(x + 6, y0 + 4, cw - 15, 8); c.fillRect(x + 6, y0 + 32, cw - 15, 8); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x + 6, y0 + 4, cw - 15, 2);
@@ -151,7 +151,7 @@ function drawCarriages(c, tr, x0, y0, top, cw, n) { const L = tr.line, tube = L.
   const hx = tr.dir > 0 ? x0 + n * cw - 4 : x0; c.fillStyle = tr.v > 1 ? '#fff6c8' : '#e8f0f8'; c.fillRect(hx, y0 + 12, 4, 6); c.fillRect(hx, y0 + 26, 4, 6); }
 G.gotoPlatform = (stn, L) => { const S = G.platScene(stn, L); G.enterScene(S, S.w / 2 + 40, 150, null); G.P.a = 0; G.sceneJustIn = .5; };
 // ---- carriage scene
-G.trainScene = (tr) => { if (tr.scene) return tr.scene; const L = tr.line, n = L.mode.cars, CW = 150, w = n * CW, h = 150; const S = new G.Scene(w, h, { name: L.n + ' train', floor: 'carpet', isTrain: true }); S.floorCol = L.t === 'tube' ? '#42485c' : '#3c4a5a'; const tube = L.t === 'tube';
+G.trainScene = (tr) => { if (tr.scene) return tr.scene; const L = tr.line, n = G.nCars(L), CW = 150, w = n * CW, h = 150; const S = new G.Scene(w, h, { name: L.n + ' train', floor: 'carpet', isTrain: true }); S.floorCol = L.t === 'tube' ? '#42485c' : '#3c4a5a'; const tube = L.t === 'tube';
   S.deco(c => { c.fillStyle = tube ? '#c9ced4' : '#d0d4d8'; c.fillRect(0, 0, w, 34); c.fillRect(0, h - 34, w, 34); c.fillStyle = L.c; c.fillRect(0, 31, w, 3); c.fillRect(0, h - 34, w, 3); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 34, w, 4); c.fillRect(0, h - 38, w, 4);
     for (let i = 0; i < n; i++) { const x = i * CW; c.fillStyle = '#7a808a'; c.fillRect(x, 0, 3, h); for (const d of [26, 98]) { c.fillStyle = '#3a4048'; c.fillRect(x + d, h - 36, 40, 36); c.fillStyle = '#ffd24a'; c.fillRect(x + d, h - 36, 40, 2); c.fillRect(x + d + 19, h - 36, 2, 36); }
       // seats
@@ -169,10 +169,10 @@ G.trainScene = (tr) => { if (tr.scene) return tr.scene; const L = tr.line, n = L
       c.restore(); c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(0, y0, w, 2); for (let i = 0; i < n; i++) for (const wx of [0, 50, 100]) { c.fillStyle = tube ? '#c9ced4' : '#d0d4d8'; c.fillRect(i * CW + wx + 46, y0, 4, 28); } }
     // frame bars + indicators
     const si = tr.state === 'dwell' ? tr.si : (tr.nsi != null ? tr.nsi : tr.si); const nxt = G.stn[L.stops[si].id].n; for (let i = 0; i < n; i += 2) { const cx = i * CW + CW; c.fillStyle = '#0a0c10'; c.fillRect(cx - 80, 33, 160, 9); c.fillStyle = '#ffb020'; c.font = 'bold 6.5px monospace'; c.textAlign = 'center'; c.fillText((tr.state === 'dwell' ? 'Now at: ' : 'Next: ') + nxt, cx, 40); }
-    const sy = h - 44; for (let i = 1; i < n; i += 2) { const cx = i * CW + CW; c.fillStyle = '#0a0c10'; c.fillRect(cx - 80, sy - 8, 160, 8); c.fillStyle = '#ffb020'; c.font = '6px monospace'; c.fillText(L.n + ' → ' + G.destName(L, tr.dir), cx, sy - 2); }
+    const sy = h - 44; for (let i = 1; i < n; i += 2) { const cx = i * CW + CW; c.fillStyle = '#0a0c10'; c.fillRect(cx - 80, sy - 8, 160, 8); c.fillStyle = '#ffb020'; c.font = '6px monospace'; c.fillText(L.n + ' → ' + G.destName(L, tr.dir, tr), cx, sy - 2); }
     if (tr.delayed && tr.state === 'dwell') { c.fillStyle = '#ff7a50'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText('HELD AT SIGNAL', w / 2, h / 2 - 20); } };
   S.finish(); tr.scene = S; return S; };
-G.boardTrain = (tr, px) => { const L = tr.line; const S = G.trainScene(tr); G.fadeTo(() => { G.P.train = tr; const cars = L.mode.cars; const x = clamp(px != null ? (L.mode.cars * 150) * (px / (cars * PCAR)) : S.w / 2, 40, S.w - 40); const dx = Math.round(x / 150) * 150 + 62; G.enterScene(S, dx, S.h - 74, null); G.P.a = -1.57; G.sceneJustIn = .5; const nm = G.stn[L.stops[tr.nsi != null && tr.state === 'run' ? tr.nsi : tr.si].id].n; G.toast(L.n + ' line to ' + G.destName(L, tr.dir)); G.say('This is a ' + L.n + ' line service to ' + G.destName(L, tr.dir) + '.'); G.st.rides = (G.st.rides || 0) + 1; G.onBoard && G.onBoard(tr); }); };
+G.boardTrain = (tr, px) => { const L = tr.line; const S = G.trainScene(tr); G.fadeTo(() => { G.P.train = tr; const cars = G.nCars(L); const x = clamp(px != null ? (G.nCars(L) * 150) * (px / (cars * PCAR)) : S.w / 2, 40, S.w - 40); const dx = Math.round(x / 150) * 150 + 62; G.enterScene(S, dx, S.h - 74, null); G.P.a = -1.57; G.sceneJustIn = .5; const nm = G.stn[L.stops[tr.nsi != null && tr.state === 'run' ? tr.nsi : tr.si].id].n; G.toast(L.n + ' line to ' + G.destName(L, tr.dir, tr)); G.say('This is a ' + L.n + ' line service to ' + G.destName(L, tr.dir, tr) + '.'); G.st.rides = (G.st.rides || 0) + 1; G.onBoard && G.onBoard(tr); }); };
 G.alight = (tr, si, forced) => { const L = tr.line, stn = G.stn[L.stops[si].id]; const run = () => { G.P.train = null; const S = G.platScene(stn, L); const top = tr.dir > 0, x = S.w / 2 + (rnd() - .5) * 200; G.enterScene(S, x, top ? 110 : 190, null); G.P.a = top ? 1.57 : -1.57; G.sceneJustIn = .4; G.onAlight && G.onAlight(stn, tr); G.toast('Alighted at ' + stn.n); }; if (forced) { G.fadeTo(run); } else G.fadeTo(run); };
 // ---- journey planner
 G.plan = (from, to) => { if (from === to) return null; const nodeKey = (id, l) => id + '|' + l.id, dist = new Map(), prev = new Map(), pq = []; const push = (k, d, p) => { if (d < (dist.get(k) ?? 1e12)) { dist.set(k, d); prev.set(k, p); pq.push([d, k]); } };

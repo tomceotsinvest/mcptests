@@ -1,86 +1,1019 @@
-{"_note":"Rail network inside the playable area. Station order, line membership and interchanges follow TfL / National Rail (2024). Lines are cut at the map edge; destinations name the real termini.",
-"stations":[
-{"id":"BAK","n":"Baker Street","ll":[51.5226,-0.1571]},
-{"id":"RGP","n":"Regent's Park","ll":[51.5234,-0.1466]},
-{"id":"OXC","n":"Oxford Circus","ll":[51.5152,-0.1415]},
-{"id":"PIC","n":"Piccadilly Circus","ll":[51.5098,-0.1342]},
-{"id":"CHX","n":"Charing Cross","ll":[51.5080,-0.1247],"nr":1},
-{"id":"EMB","n":"Embankment","ll":[51.5074,-0.1223]},
-{"id":"WAT","n":"Waterloo","ll":[51.5031,-0.1132],"nr":1},
-{"id":"LAM","n":"Lambeth North","ll":[51.4991,-0.1115]},
-{"id":"ELE","n":"Elephant & Castle","ll":[51.4943,-0.1001]},
-{"id":"MAR","n":"Marble Arch","ll":[51.5136,-0.1586]},
-{"id":"BND","n":"Bond Street","ll":[51.5142,-0.1494]},
-{"id":"TCR","n":"Tottenham Court Road","ll":[51.5165,-0.1310]},
-{"id":"HOL","n":"Holborn","ll":[51.5174,-0.1201]},
-{"id":"CHL","n":"Chancery Lane","ll":[51.5185,-0.1111]},
-{"id":"STP","n":"St. Paul's","ll":[51.5146,-0.0973]},
-{"id":"BNK","n":"Bank","ll":[51.5133,-0.0886]},
-{"id":"LST","n":"Liverpool Street","ll":[51.5178,-0.0823],"nr":1},
-{"id":"GPS","n":"Great Portland Street","ll":[51.5238,-0.1439]},
-{"id":"EUQ","n":"Euston Square","ll":[51.5258,-0.1359]},
-{"id":"KXG","n":"King's Cross St. Pancras","ll":[51.5308,-0.1238]},
-{"id":"FAR","n":"Farringdon","ll":[51.5203,-0.1053],"nr":1},
-{"id":"BAR","n":"Barbican","ll":[51.5204,-0.0979]},
-{"id":"MGT","n":"Moorgate","ll":[51.5186,-0.0886]},
-{"id":"ALD","n":"Aldgate","ll":[51.5143,-0.0755]},
-{"id":"THL","n":"Tower Hill","ll":[51.5098,-0.0766]},
-{"id":"MON","n":"Monument","ll":[51.5108,-0.0863]},
-{"id":"CST","n":"Cannon Street","ll":[51.5113,-0.0904],"nr":1},
-{"id":"MAN","n":"Mansion House","ll":[51.5122,-0.0940]},
-{"id":"BLF","n":"Blackfriars","ll":[51.5120,-0.1031],"nr":1},
-{"id":"TMP","n":"Temple","ll":[51.5111,-0.1141]},
-{"id":"WES","n":"Westminster","ll":[51.5010,-0.1254]},
-{"id":"STJ","n":"St. James's Park","ll":[51.4994,-0.1335]},
-{"id":"VIC","n":"Victoria","ll":[51.4965,-0.1447],"nr":1},
-{"id":"HPC","n":"Hyde Park Corner","ll":[51.5027,-0.1527]},
-{"id":"GRP","n":"Green Park","ll":[51.5067,-0.1428]},
-{"id":"LEI","n":"Leicester Square","ll":[51.5113,-0.1281]},
-{"id":"COV","n":"Covent Garden","ll":[51.5129,-0.1243]},
-{"id":"RUS","n":"Russell Square","ll":[51.5230,-0.1244]},
-{"id":"EUS","n":"Euston","ll":[51.5282,-0.1337],"nr":1},
-{"id":"WRS","n":"Warren Street","ll":[51.5247,-0.1384]},
-{"id":"GDG","n":"Goodge Street","ll":[51.5205,-0.1346]},
-{"id":"SWK","n":"Southwark","ll":[51.5039,-0.1052]},
-{"id":"LBG","n":"London Bridge","ll":[51.5052,-0.0864],"nr":1},
-{"id":"BOR","n":"Borough","ll":[51.5011,-0.0943]},
-{"id":"ANG","n":"Angel","ll":[51.5322,-0.1058]},
-{"id":"OLD","n":"Old Street","ll":[51.5257,-0.0876]},
-{"id":"AGE","n":"Aldgate East","ll":[51.5152,-0.0722]},
-{"id":"WAE","n":"Waterloo East","ll":[51.5040,-0.1086],"nr":1},
-{"id":"CTK","n":"City Thameslink","ll":[51.5140,-0.1036],"nr":1},
-{"id":"SPX","n":"St Pancras International","ll":[51.5310,-0.1262],"nr":1},
-{"id":"KGX","n":"King's Cross","ll":[51.5320,-0.1233],"nr":1},
-{"id":"FST","n":"Fenchurch Street","ll":[51.5115,-0.0789],"nr":1},
-{"id":"P_SE","n":"","ll":[51.4996,-0.0718],"portal":1},
-{"id":"P_SW","n":"","ll":[51.4917,-0.1198],"portal":1},
-{"id":"P_VS","n":"","ll":[51.4917,-0.1474],"portal":1},
-{"id":"P_LE","n":"","ll":[51.5236,-0.0718],"portal":1},
-{"id":"P_KN","n":"","ll":[51.5367,-0.1222],"portal":1},
-{"id":"P_EN","n":"","ll":[51.5362,-0.1454],"portal":1},
-{"id":"P_FE","n":"","ll":[51.5114,-0.0718],"portal":1}
-],
-"lines":[
-{"id":"BAK","name":"Bakerloo","t":"tube","col":"#B36305","stock":"1972","plat":"deep","osm":["bakerloo"],"s":["BAK","RGP","OXC","PIC","CHX","EMB","WAT","LAM","ELE"],"dest":["Elephant & Castle","Harrow & Wealdstone"]},
-{"id":"CEN","name":"Central","t":"tube","col":"#E32017","stock":"1992","plat":"deep","osm":["central"],"s":["MAR","BND","OXC","TCR","HOL","CHL","STP","BNK","LST"],"dest":["Epping","West Ruislip"]},
-{"id":"CIR","name":"Circle","t":"tube","col":"#FFD300","stock":"S7","plat":"sub","osm":["circle"],"s":["BAK","GPS","EUQ","KXG","FAR","BAR","MGT","LST","ALD","THL","MON","CST","MAN","BLF","TMP","EMB","WES","STJ","VIC"],"dest":["Edgware Road via Victoria","Hammersmith via King's Cross"]},
-{"id":"HAC","name":"Hammersmith & City","t":"tube","col":"#F3A9BB","stock":"S7","plat":"sub","osm":["hammersmith"],"s":["BAK","GPS","EUQ","KXG","FAR","BAR","MGT","LST","AGE"],"dest":["Barking","Hammersmith"]},
-{"id":"MET","name":"Metropolitan","t":"tube","col":"#9B0056","stock":"S8","plat":"sub","osm":["metropolitan"],"s":["BAK","GPS","EUQ","KXG","FAR","BAR","MGT","LST","ALD"],"dest":["Aldgate","Amersham"]},
-{"id":"DIS","name":"District","t":"tube","col":"#00782A","stock":"S7","plat":"sub","osm":["district"],"s":["VIC","STJ","WES","EMB","TMP","BLF","MAN","CST","MON","THL","AGE"],"dest":["Upminster","Richmond"]},
-{"id":"JUB","name":"Jubilee","t":"tube","col":"#A0A5A9","stock":"1996","plat":"modern","osm":["jubilee"],"s":["BAK","BND","GRP","WES","WAT","SWK","LBG"],"dest":["Stratford","Stanmore"]},
-{"id":"NCX","name":"Northern","t":"tube","col":"#000000","stock":"1995","plat":"deep","osm":["northern line (charing"],"s":["EUS","WRS","GDG","TCR","LEI","CHX","EMB","WAT"],"dest":["Morden via Charing Cross","Edgware via Charing Cross"]},
-{"id":"NBK","name":"Northern","t":"tube","col":"#000000","stock":"1995","plat":"deep","osm":["northern line (bank"],"s":["EUS","KXG","ANG","OLD","MGT","BNK","LBG","BOR","ELE"],"dest":["Morden via Bank","High Barnet via Bank"]},
-{"id":"PIC","name":"Piccadilly","t":"tube","col":"#003688","stock":"1973","plat":"deep","osm":["piccadilly"],"s":["HPC","GRP","PIC","LEI","COV","HOL","RUS","KXG"],"dest":["Cockfosters","Heathrow Terminals 2 & 3"]},
-{"id":"VIC","name":"Victoria","t":"tube","col":"#0098D4","stock":"2009","plat":"deep","osm":["victoria"],"s":["KXG","EUS","WRS","OXC","GRP","VIC"],"dest":["Brixton","Walthamstow Central"]},
-{"id":"WAC","name":"Waterloo & City","t":"tube","col":"#95CDBA","stock":"1992","plat":"deep","osm":["waterloo & city"],"s":["WAT","BNK"],"dest":["Bank","Waterloo"]},
-{"id":"ELZ","name":"Elizabeth line","t":"elz","col":"#6950A1","stock":"345","plat":"modern","osm":["elizabeth"],"s":["BND","TCR","FAR","LST"],"dest":["Abbey Wood","Reading"]},
-{"id":"TL","name":"Thameslink","t":"nr","col":"#E9438D","stock":"700","plat":"nr","osm":["thameslink","blackfriars junction","midland"],"s":["SPX","FAR","CTK","BLF","LBG","P_SE"],"dest":["Brighton","Bedford"]},
-{"id":"SE","name":"Southeastern","t":"nr","col":"#1E90D6","stock":"465","plat":"nr","osm":["south eastern","bricklayers"],"s":["CHX","WAE","LBG","P_SE"],"dest":["Dartford","Charing Cross"]},
-{"id":"SEC","name":"Southeastern","t":"nr","col":"#1E90D6","stock":"465","plat":"nr","osm":["south eastern","bricklayers"],"s":["CST","LBG","P_SE"],"dest":["Gravesend","Cannon Street"]},
-{"id":"SWR","name":"South Western Railway","t":"nr","col":"#D6202A","stock":"450","plat":"nr","osm":["south west","reading","waterloo"],"s":["WAT","P_SW"],"dest":["Woking","Waterloo"]},
-{"id":"SN","name":"Southern","t":"nr","col":"#8CC63E","stock":"377","plat":"nr","osm":["brighton","chatham"],"s":["VIC","P_VS"],"dest":["Brighton","Victoria"]},
-{"id":"GA","name":"Greater Anglia","t":"nr","col":"#D70428","stock":"720","plat":"nr","osm":["great eastern","west anglia","liverpool street"],"s":["LST","P_LE"],"dest":["Norwich","Liverpool Street"]},
-{"id":"LN","name":"LNER","t":"nr","col":"#CE0E2D","stock":"800","plat":"nr","osm":["east coast"],"s":["KGX","P_KN"],"dest":["Edinburgh","King's Cross"]},
-{"id":"AV","name":"Avanti West Coast","t":"nr","col":"#004354","stock":"390","plat":"nr","osm":["euston","crewe"],"s":["EUS","P_EN"],"dest":["Manchester Piccadilly","Euston"]},
-{"id":"C2","name":"c2c","t":"nr","col":"#B7007C","stock":"357","plat":"nr","osm":["tilbury"],"s":["FST","P_FE"],"dest":["Shoeburyness","Fenchurch Street"]}
-]}
+{
+ "_note": "Rail network inside the playable area. Station order, line membership and interchanges follow TfL / National Rail (2024). Lines are cut at the map edge; destinations name the real termini.",
+ "stations": [
+  {
+   "id": "BAK",
+   "n": "Baker Street",
+   "ll": [
+    51.5226,
+    -0.1571
+   ]
+  },
+  {
+   "id": "RGP",
+   "n": "Regent's Park",
+   "ll": [
+    51.5234,
+    -0.1466
+   ]
+  },
+  {
+   "id": "OXC",
+   "n": "Oxford Circus",
+   "ll": [
+    51.5152,
+    -0.1415
+   ]
+  },
+  {
+   "id": "PIC",
+   "n": "Piccadilly Circus",
+   "ll": [
+    51.5098,
+    -0.1342
+   ]
+  },
+  {
+   "id": "CHX",
+   "n": "Charing Cross",
+   "ll": [
+    51.508,
+    -0.1247
+   ],
+   "nr": 1
+  },
+  {
+   "id": "EMB",
+   "n": "Embankment",
+   "ll": [
+    51.5074,
+    -0.1223
+   ]
+  },
+  {
+   "id": "WAT",
+   "n": "Waterloo",
+   "ll": [
+    51.5031,
+    -0.1132
+   ],
+   "nr": 1
+  },
+  {
+   "id": "LAM",
+   "n": "Lambeth North",
+   "ll": [
+    51.4991,
+    -0.1115
+   ]
+  },
+  {
+   "id": "ELE",
+   "n": "Elephant & Castle",
+   "ll": [
+    51.4943,
+    -0.1001
+   ]
+  },
+  {
+   "id": "MAR",
+   "n": "Marble Arch",
+   "ll": [
+    51.5136,
+    -0.1586
+   ]
+  },
+  {
+   "id": "BND",
+   "n": "Bond Street",
+   "ll": [
+    51.5142,
+    -0.1494
+   ]
+  },
+  {
+   "id": "TCR",
+   "n": "Tottenham Court Road",
+   "ll": [
+    51.5165,
+    -0.131
+   ]
+  },
+  {
+   "id": "HOL",
+   "n": "Holborn",
+   "ll": [
+    51.5174,
+    -0.1201
+   ]
+  },
+  {
+   "id": "CHL",
+   "n": "Chancery Lane",
+   "ll": [
+    51.5185,
+    -0.1111
+   ]
+  },
+  {
+   "id": "STP",
+   "n": "St. Paul's",
+   "ll": [
+    51.5146,
+    -0.0973
+   ]
+  },
+  {
+   "id": "BNK",
+   "n": "Bank",
+   "ll": [
+    51.5133,
+    -0.0886
+   ]
+  },
+  {
+   "id": "LST",
+   "n": "Liverpool Street",
+   "ll": [
+    51.5178,
+    -0.0823
+   ],
+   "nr": 1
+  },
+  {
+   "id": "GPS",
+   "n": "Great Portland Street",
+   "ll": [
+    51.5238,
+    -0.1439
+   ]
+  },
+  {
+   "id": "EUQ",
+   "n": "Euston Square",
+   "ll": [
+    51.5258,
+    -0.1359
+   ]
+  },
+  {
+   "id": "KXG",
+   "n": "King's Cross St. Pancras",
+   "ll": [
+    51.5308,
+    -0.1238
+   ]
+  },
+  {
+   "id": "FAR",
+   "n": "Farringdon",
+   "ll": [
+    51.5203,
+    -0.1053
+   ],
+   "nr": 1
+  },
+  {
+   "id": "BAR",
+   "n": "Barbican",
+   "ll": [
+    51.5204,
+    -0.0979
+   ]
+  },
+  {
+   "id": "MGT",
+   "n": "Moorgate",
+   "ll": [
+    51.5186,
+    -0.0886
+   ]
+  },
+  {
+   "id": "ALD",
+   "n": "Aldgate",
+   "ll": [
+    51.5143,
+    -0.0755
+   ]
+  },
+  {
+   "id": "THL",
+   "n": "Tower Hill",
+   "ll": [
+    51.5098,
+    -0.0766
+   ]
+  },
+  {
+   "id": "MON",
+   "n": "Monument",
+   "ll": [
+    51.5108,
+    -0.0863
+   ]
+  },
+  {
+   "id": "CST",
+   "n": "Cannon Street",
+   "ll": [
+    51.5113,
+    -0.0904
+   ],
+   "nr": 1
+  },
+  {
+   "id": "MAN",
+   "n": "Mansion House",
+   "ll": [
+    51.5122,
+    -0.094
+   ]
+  },
+  {
+   "id": "BLF",
+   "n": "Blackfriars",
+   "ll": [
+    51.512,
+    -0.1031
+   ],
+   "nr": 1
+  },
+  {
+   "id": "TMP",
+   "n": "Temple",
+   "ll": [
+    51.5111,
+    -0.1141
+   ]
+  },
+  {
+   "id": "WES",
+   "n": "Westminster",
+   "ll": [
+    51.501,
+    -0.1254
+   ]
+  },
+  {
+   "id": "STJ",
+   "n": "St. James's Park",
+   "ll": [
+    51.4994,
+    -0.1335
+   ]
+  },
+  {
+   "id": "VIC",
+   "n": "Victoria",
+   "ll": [
+    51.4965,
+    -0.1447
+   ],
+   "nr": 1
+  },
+  {
+   "id": "HPC",
+   "n": "Hyde Park Corner",
+   "ll": [
+    51.5027,
+    -0.1527
+   ]
+  },
+  {
+   "id": "GRP",
+   "n": "Green Park",
+   "ll": [
+    51.5067,
+    -0.1428
+   ]
+  },
+  {
+   "id": "LEI",
+   "n": "Leicester Square",
+   "ll": [
+    51.5113,
+    -0.1281
+   ]
+  },
+  {
+   "id": "COV",
+   "n": "Covent Garden",
+   "ll": [
+    51.5129,
+    -0.1243
+   ]
+  },
+  {
+   "id": "RUS",
+   "n": "Russell Square",
+   "ll": [
+    51.523,
+    -0.1244
+   ]
+  },
+  {
+   "id": "EUS",
+   "n": "Euston",
+   "ll": [
+    51.5282,
+    -0.1337
+   ],
+   "nr": 1
+  },
+  {
+   "id": "WRS",
+   "n": "Warren Street",
+   "ll": [
+    51.5247,
+    -0.1384
+   ]
+  },
+  {
+   "id": "GDG",
+   "n": "Goodge Street",
+   "ll": [
+    51.5205,
+    -0.1346
+   ]
+  },
+  {
+   "id": "SWK",
+   "n": "Southwark",
+   "ll": [
+    51.5039,
+    -0.1052
+   ]
+  },
+  {
+   "id": "LBG",
+   "n": "London Bridge",
+   "ll": [
+    51.5052,
+    -0.0864
+   ],
+   "nr": 1
+  },
+  {
+   "id": "BOR",
+   "n": "Borough",
+   "ll": [
+    51.5011,
+    -0.0943
+   ]
+  },
+  {
+   "id": "ANG",
+   "n": "Angel",
+   "ll": [
+    51.5322,
+    -0.1058
+   ]
+  },
+  {
+   "id": "OLD",
+   "n": "Old Street",
+   "ll": [
+    51.5257,
+    -0.0876
+   ]
+  },
+  {
+   "id": "AGE",
+   "n": "Aldgate East",
+   "ll": [
+    51.5152,
+    -0.0722
+   ]
+  },
+  {
+   "id": "WAE",
+   "n": "Waterloo East",
+   "ll": [
+    51.504,
+    -0.1086
+   ],
+   "nr": 1
+  },
+  {
+   "id": "CTK",
+   "n": "City Thameslink",
+   "ll": [
+    51.514,
+    -0.1036
+   ],
+   "nr": 1
+  },
+  {
+   "id": "SPX",
+   "n": "St Pancras International",
+   "ll": [
+    51.531,
+    -0.1262
+   ],
+   "nr": 1
+  },
+  {
+   "id": "KGX",
+   "n": "King's Cross",
+   "ll": [
+    51.532,
+    -0.1233
+   ],
+   "nr": 1
+  },
+  {
+   "id": "FST",
+   "n": "Fenchurch Street",
+   "ll": [
+    51.5115,
+    -0.0789
+   ],
+   "nr": 1
+  },
+  {
+   "id": "P_SE",
+   "n": "",
+   "ll": [
+    51.4996,
+    -0.0718
+   ],
+   "portal": 1
+  },
+  {
+   "id": "P_SW",
+   "n": "",
+   "ll": [
+    51.4917,
+    -0.1198
+   ],
+   "portal": 1
+  },
+  {
+   "id": "P_VS",
+   "n": "",
+   "ll": [
+    51.4917,
+    -0.1474
+   ],
+   "portal": 1
+  },
+  {
+   "id": "P_LE",
+   "n": "",
+   "ll": [
+    51.5236,
+    -0.0718
+   ],
+   "portal": 1
+  },
+  {
+   "id": "P_KN",
+   "n": "",
+   "ll": [
+    51.5367,
+    -0.1222
+   ],
+   "portal": 1
+  },
+  {
+   "id": "P_EN",
+   "n": "",
+   "ll": [
+    51.5362,
+    -0.1454
+   ],
+   "portal": 1
+  },
+  {
+   "id": "P_FE",
+   "n": "",
+   "ll": [
+    51.5114,
+    -0.0718
+   ],
+   "portal": 1
+  }
+ ],
+ "lines": [
+  {
+   "id": "BAK",
+   "name": "Bakerloo",
+   "t": "tube",
+   "col": "#B36305",
+   "stock": "1972",
+   "plat": "deep",
+   "osm": [
+    "bakerloo"
+   ],
+   "s": [
+    "BAK",
+    "RGP",
+    "OXC",
+    "PIC",
+    "CHX",
+    "EMB",
+    "WAT",
+    "LAM",
+    "ELE"
+   ],
+   "dest": [
+    "Elephant & Castle",
+    "Harrow & Wealdstone"
+   ]
+  },
+  {
+   "id": "CEN",
+   "name": "Central",
+   "t": "tube",
+   "col": "#E32017",
+   "stock": "1992",
+   "plat": "deep",
+   "osm": [
+    "central"
+   ],
+   "s": [
+    "MAR",
+    "BND",
+    "OXC",
+    "TCR",
+    "HOL",
+    "CHL",
+    "STP",
+    "BNK",
+    "LST"
+   ],
+   "dest": [
+    "Epping",
+    "West Ruislip"
+   ]
+  },
+  {
+   "id": "CIR",
+   "name": "Circle",
+   "t": "tube",
+   "col": "#FFD300",
+   "stock": "S7",
+   "plat": "sub",
+   "osm": [
+    "circle"
+   ],
+   "s": [
+    "BAK",
+    "GPS",
+    "EUQ",
+    "KXG",
+    "FAR",
+    "BAR",
+    "MGT",
+    "LST",
+    "ALD",
+    "THL",
+    "MON",
+    "CST",
+    "MAN",
+    "BLF",
+    "TMP",
+    "EMB",
+    "WES",
+    "STJ",
+    "VIC"
+   ],
+   "dest": [
+    "Edgware Road via Victoria",
+    "Hammersmith"
+   ]
+  },
+  {
+   "id": "HAC",
+   "name": "Hammersmith & City",
+   "t": "tube",
+   "col": "#F3A9BB",
+   "stock": "S7",
+   "plat": "sub",
+   "osm": [
+    "hammersmith"
+   ],
+   "s": [
+    "BAK",
+    "GPS",
+    "EUQ",
+    "KXG",
+    "FAR",
+    "BAR",
+    "MGT",
+    "LST",
+    "AGE"
+   ],
+   "dest": [
+    "Barking",
+    "Hammersmith"
+   ]
+  },
+  {
+   "id": "MET",
+   "name": "Metropolitan",
+   "t": "tube",
+   "col": "#9B0056",
+   "stock": "S8",
+   "plat": "sub",
+   "osm": [
+    "metropolitan"
+   ],
+   "s": [
+    "BAK",
+    "GPS",
+    "EUQ",
+    "KXG",
+    "FAR",
+    "BAR",
+    "MGT",
+    "LST",
+    "ALD"
+   ],
+   "dest": [
+    "Aldgate",
+    "Amersham"
+   ]
+  },
+  {
+   "id": "DIS",
+   "name": "District",
+   "t": "tube",
+   "col": "#00782A",
+   "stock": "S7",
+   "plat": "sub",
+   "osm": [
+    "district"
+   ],
+   "s": [
+    "VIC",
+    "STJ",
+    "WES",
+    "EMB",
+    "TMP",
+    "BLF",
+    "MAN",
+    "CST",
+    "MON",
+    "THL",
+    "AGE"
+   ],
+   "dest": [
+    "Upminster",
+    "Richmond"
+   ]
+  },
+  {
+   "id": "JUB",
+   "name": "Jubilee",
+   "t": "tube",
+   "col": "#A0A5A9",
+   "stock": "1996",
+   "plat": "modern",
+   "osm": [
+    "jubilee"
+   ],
+   "s": [
+    "BAK",
+    "BND",
+    "GRP",
+    "WES",
+    "WAT",
+    "SWK",
+    "LBG"
+   ],
+   "dest": [
+    "Stratford",
+    "Stanmore"
+   ]
+  },
+  {
+   "id": "NCX",
+   "name": "Northern",
+   "t": "tube",
+   "col": "#000000",
+   "stock": "1995",
+   "plat": "deep",
+   "osm": [
+    "northern line (charing"
+   ],
+   "s": [
+    "EUS",
+    "WRS",
+    "GDG",
+    "TCR",
+    "LEI",
+    "CHX",
+    "EMB",
+    "WAT"
+   ],
+   "dest": [
+    "Morden via Charing Cross",
+    "Edgware via Charing Cross"
+   ]
+  },
+  {
+   "id": "NBK",
+   "name": "Northern",
+   "t": "tube",
+   "col": "#000000",
+   "stock": "1995",
+   "plat": "deep",
+   "osm": [
+    "northern line (bank"
+   ],
+   "s": [
+    "EUS",
+    "KXG",
+    "ANG",
+    "OLD",
+    "MGT",
+    "BNK",
+    "LBG",
+    "BOR",
+    "ELE"
+   ],
+   "dest": [
+    "Morden via Bank",
+    "High Barnet via Bank"
+   ]
+  },
+  {
+   "id": "PIC",
+   "name": "Piccadilly",
+   "t": "tube",
+   "col": "#003688",
+   "stock": "1973",
+   "plat": "deep",
+   "osm": [
+    "piccadilly"
+   ],
+   "s": [
+    "HPC",
+    "GRP",
+    "PIC",
+    "LEI",
+    "COV",
+    "HOL",
+    "RUS",
+    "KXG"
+   ],
+   "dest": [
+    "Cockfosters",
+    "Heathrow Terminals 2 & 3"
+   ]
+  },
+  {
+   "id": "VIC",
+   "name": "Victoria",
+   "t": "tube",
+   "col": "#0098D4",
+   "stock": "2009",
+   "plat": "deep",
+   "osm": [
+    "victoria"
+   ],
+   "s": [
+    "KXG",
+    "EUS",
+    "WRS",
+    "OXC",
+    "GRP",
+    "VIC"
+   ],
+   "dest": [
+    "Brixton",
+    "Walthamstow Central"
+   ]
+  },
+  {
+   "id": "WAC",
+   "name": "Waterloo & City",
+   "t": "tube",
+   "col": "#95CDBA",
+   "stock": "1992",
+   "plat": "deep",
+   "osm": [
+    "waterloo & city"
+   ],
+   "s": [
+    "WAT",
+    "BNK"
+   ],
+   "dest": [
+    "Bank",
+    "Waterloo"
+   ]
+  },
+  {
+   "id": "ELZ",
+   "name": "Elizabeth line",
+   "t": "elz",
+   "col": "#6950A1",
+   "stock": "345",
+   "plat": "modern",
+   "osm": [
+    "elizabeth"
+   ],
+   "s": [
+    "BND",
+    "TCR",
+    "FAR",
+    "LST"
+   ],
+   "dest": [
+    "Abbey Wood",
+    "Reading"
+   ]
+  },
+  {
+   "id": "TL",
+   "name": "Thameslink",
+   "t": "nr",
+   "col": "#E9438D",
+   "stock": "700",
+   "plat": "nr",
+   "osm": [
+    "thameslink",
+    "blackfriars junction",
+    "midland"
+   ],
+   "s": [
+    "SPX",
+    "FAR",
+    "CTK",
+    "BLF",
+    "LBG",
+    "P_SE"
+   ],
+   "dest": [
+    "Brighton",
+    "Bedford"
+   ]
+  },
+  {
+   "id": "SE",
+   "name": "Southeastern",
+   "t": "nr",
+   "col": "#1E90D6",
+   "stock": "465",
+   "plat": "nr",
+   "osm": [
+    "south eastern",
+    "bricklayers"
+   ],
+   "s": [
+    "CHX",
+    "WAE",
+    "LBG",
+    "P_SE"
+   ],
+   "dest": [
+    "Dartford",
+    "Charing Cross"
+   ]
+  },
+  {
+   "id": "SEC",
+   "name": "Southeastern",
+   "t": "nr",
+   "col": "#1E90D6",
+   "stock": "465",
+   "plat": "nr",
+   "osm": [
+    "south eastern",
+    "bricklayers"
+   ],
+   "s": [
+    "CST",
+    "LBG",
+    "P_SE"
+   ],
+   "dest": [
+    "Gravesend",
+    "Cannon Street"
+   ]
+  },
+  {
+   "id": "SWR",
+   "name": "South Western Railway",
+   "t": "nr",
+   "col": "#D6202A",
+   "stock": "450",
+   "plat": "nr",
+   "osm": [
+    "south west",
+    "reading",
+    "waterloo"
+   ],
+   "s": [
+    "WAT",
+    "P_SW"
+   ],
+   "dest": [
+    "Woking",
+    "Waterloo"
+   ]
+  },
+  {
+   "id": "SN",
+   "name": "Southern",
+   "t": "nr",
+   "col": "#8CC63E",
+   "stock": "377",
+   "plat": "nr",
+   "osm": [
+    "brighton",
+    "chatham"
+   ],
+   "s": [
+    "VIC",
+    "P_VS"
+   ],
+   "dest": [
+    "Brighton",
+    "Victoria"
+   ]
+  },
+  {
+   "id": "GA",
+   "name": "Greater Anglia",
+   "t": "nr",
+   "col": "#D70428",
+   "stock": "720",
+   "plat": "nr",
+   "osm": [
+    "great eastern",
+    "west anglia",
+    "liverpool street"
+   ],
+   "s": [
+    "LST",
+    "P_LE"
+   ],
+   "dest": [
+    "Norwich",
+    "Liverpool Street"
+   ]
+  },
+  {
+   "id": "LN",
+   "name": "LNER",
+   "t": "nr",
+   "col": "#CE0E2D",
+   "stock": "800",
+   "plat": "nr",
+   "osm": [
+    "east coast"
+   ],
+   "s": [
+    "KGX",
+    "P_KN"
+   ],
+   "dest": [
+    "Edinburgh",
+    "King's Cross"
+   ]
+  },
+  {
+   "id": "AV",
+   "name": "Avanti West Coast",
+   "t": "nr",
+   "col": "#004354",
+   "stock": "390",
+   "plat": "nr",
+   "osm": [
+    "euston",
+    "crewe"
+   ],
+   "s": [
+    "EUS",
+    "P_EN"
+   ],
+   "dest": [
+    "Manchester Piccadilly",
+    "Euston"
+   ]
+  },
+  {
+   "id": "C2",
+   "name": "c2c",
+   "t": "nr",
+   "col": "#B7007C",
+   "stock": "357",
+   "plat": "nr",
+   "osm": [
+    "tilbury"
+   ],
+   "s": [
+    "FST",
+    "P_FE"
+   ],
+   "dest": [
+    "Shoeburyness",
+    "Fenchurch Street"
+   ]
+  }
+ ]
+}

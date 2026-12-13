@@ -6,7 +6,7 @@
 (function () {
 const G = window.G, W = G.W, H = G.H, CS = G.CS, GW = Math.ceil(W / CS), GH = Math.ceil(H / CS);
 const K = { PLOT: 0, ROAD: 1, PAVE: 2, WATER: 3, PARK: 4, RAIL: 5, RES: 6, BLD: 7, PLAZA: 8 }; G.K = K;
-const OV = { VIADUCT: 1, ROOF: 2 }; G.OV = OV;
+const OV = { VIADUCT: 1, ROOF: 2, UNDER: 4 }; G.OV = OV;
 const BC = 256; // building grid
 const pairs = G.pairs;
 G.buildWorld = function () {
@@ -39,6 +39,8 @@ G.buildWorld = function () {
   layer(x => { R.edges.forEach(e => { if (!e.car || !e.bridge) return; x.lineWidth = e.w + e.pw * 2; x.beginPath(); linePath(e.pts, x); x.stroke(); }); }, i => { if (kind[i] !== K.ROAD) kind[i] = K.PAVE; });
   // overhead: viaducts (elevated tracks), train-shed roofs and canopies
   layer(x => { G.tracks.forEach(t => { if (t.v !== 1) return; x.lineWidth = 52; x.beginPath(); linePath(t.p, x); x.stroke(); }); }, i => elev[i] |= OV.VIADUCT);
+  // street corridors that pass beneath viaducts (carriageway + pavements, footpaths through arches)
+  layer(x => { R.edges.forEach(e => { if (e.bridge) return; x.lineWidth = e.car ? e.w + e.pw * 2 : Math.max(16, e.w); x.beginPath(); linePath(e.pts, x); x.stroke(); }); }, i => { if (elev[i] & OV.VIADUCT) elev[i] |= OV.UNDER; });
   layer(x => { x.beginPath(); G.sheds.forEach(s => polyPath(s.p, x)); blds.forEach(b => { if (b.over) polyPath(b.poly, x); }); x.fill(); }, i => elev[i] |= OV.ROOF);
   cv.width = 1; cv.height = 1;
   // ---------- doors: on the street-facing facade
@@ -109,7 +111,7 @@ G.bldsNear = (x, y, r, cb) => { for (let cx = Math.floor((x - r) / BC); cx <= Ma
 G.treesNear = (x, y, r, cb) => { for (let cx = Math.floor((x - r) / 256); cx <= Math.floor((x + r) / 256); cx++) for (let cy = Math.floor((y - r) / 256); cy <= Math.floor((y + r) / 256); cy++) { const l = G.th.get(cx * 1024 + cy); if (l) for (const t of l) cb(t); } };
 G.bldAt = (x, y) => { let f = null; G.bldsNear(x, y, 1, b => { if (!f && b.poly && !b.over && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h && G.pip(b.poly, x, y)) f = b; }); return f; };
 // cell solidity on the walking layer: water, fenced rail; viaduct bodies except where a street/park passes beneath
-const solidCell = i => { const k = G.kind[i]; if (k === 3 || k === 5) return true; if (G.elev[i] & 1) return !(k === 1 || k === 2 || k === 8 || k === 4); return false; };
+const solidCell = i => { const k = G.kind[i]; if (k === 3 || k === 5) return true; if (G.elev[i] & 1) return !(G.elev[i] & 4); return false; };
 G.solidCell = solidCell;
 // push a circle out of solids; returns {x,y,hit,nx,ny}
 const seen = new Set();

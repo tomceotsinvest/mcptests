@@ -62,9 +62,10 @@ G.sceneInteract = () => { const sc = G.scene, P = G.P; if (!sc) return null; let
 G.drawScene = (c, vw, vh, zoom) => { const sc = G.scene, P = G.P; const z = zoom; const camX = clamp(P.sx, vw / z / 2, Math.max(vw / z / 2, sc.w - vw / z / 2)), camY = clamp(P.sy, vh / z / 2, Math.max(vh / z / 2, sc.h - vh / z / 2)); const cx = sc.w <= vw / z ? sc.w / 2 : camX, cy = sc.h <= vh / z ? sc.h / 2 : camY; sc.cam = { x: cx, y: cy };
   c.save(); c.translate(vw / 2 - cx * z, vh / 2 - cy * z); c.scale(z, z); if (sc.drawBack) sc.drawBack(c); c.drawImage(sc.bg, 0, 0, sc.w, sc.h); if (sc.draw) sc.draw(c);
   for (const it of sc.items) { if (it.draw) it.draw(c, it); }
-  for (const n of sc.npcs) G.drawPerson(c, n.x, n.y, n.a, n.look, G.t, n.moving);
+  const dP = (x, y, a, look, mv) => { const k = sc.pk || 1.85; c.save(); c.translate(x, y); c.scale(k, k); G.drawPerson(c, 0, 0, a, look, G.t, mv); c.restore(); };
+  for (const n of sc.npcs) dP(n.x, n.y, n.a, n.look, n.moving);
   if (sc.drawFront) sc.drawFront(c);
-  G.drawPerson(c, P.sx, P.sy, P.a, G.playerLook(), G.t, P.moving); const it = G.sceneInteract(); if (it) { c.strokeStyle = 'rgba(255,230,120,.9)'; c.lineWidth = 1.2; c.setLineDash([3, 3]); c.strokeRect(it.x - 2, it.y - 2, it.w + 4, it.h + 4); c.setLineDash([]); }
+  dP(P.sx, P.sy, P.a, G.playerLook(), P.moving); const it = G.sceneInteract(); if (it) { c.strokeStyle = 'rgba(255,230,120,.9)'; c.lineWidth = 1.2; c.setLineDash([3, 3]); c.strokeRect(it.x - 2, it.y - 2, it.w + 4, it.h + 4); c.setLineDash([]); }
   c.restore(); };
 G.playerLook = () => { const o = G.st.outfit || {}; const L = G.P.look || (G.P.look = { skin: '#e0ac80', hair: '#2a1c14', shirt: '#c44', pants: '#2a3a5a', ph: 0, acc: 0 }); L.shirt = o.shirt || '#c8402a'; L.pants = o.pants || '#2a3a5a'; L.hat = o.hat || null; L.acc = o.acc || 0; return L; };
 // ----- menu & toast (DOM)

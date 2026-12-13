@@ -114,3 +114,46 @@ G.VEH = { // real dimensions at 8 px/m: len,wid px; acc,max,brk px/s(^2); turn r
  moto:{n:'Kestrel 600',len:17,wid:7,acc:250,max:420,brk:380,turn:3.8,grip:5,hp:60,price:900,cls:'bike'},
  bike:{n:'Rental Bicycle',len:15,wid:5,acc:55,max:120,brk:150,turn:3.4,grip:9,hp:30,price:0,cls:'bike'}};
 G.COLORS = ['#c8c8cc','#2b2e36','#a52a2a','#27508a','#2f7a4f','#d8d0b0','#7a7f86','#c9772b','#6e3a8a','#e6e6e6'];
+
+// display name of a line from the single network source: 'Victoria line', 'Elizabeth line', 'Thameslink'
+G.lineName = L => L.t === 'nr' || / line$/i.test(L.n) ? L.n : L.n + ' line';
+// ---- rolling stock (single source for world trains, platforms and interiors). Lengths in metres, per real stock.
+// doors: per car side, positions as fractions of car length, w = door width (m). seat: 'long' longitudinal, 'mix' longitudinal + transverse bays, 'trans' 2+2 transverse.
+G.STOCK = {
+  '1972': { n: 'London Underground 1972 Stock', cars: 7, len: 16.0, wid: 2.64, deep: 1, doors: [[.12, .8], [.38, 1.6], [.62, 1.6], [.88, .8]], seat: 'mix', moq: ['#7a1f2a', '#d4a020', '#203a7a'], pole: '#e8c21a', wall: '#e8e6de', floor: '#6a6a66', gang: 0, wc: 0 },
+  '1973': { n: 'London Underground 1973 Stock', cars: 6, len: 17.5, wid: 2.63, deep: 1, doors: [[.1, .8], [.36, 1.6], [.64, 1.6], [.9, .8]], seat: 'mix', moq: ['#1d2f6e', '#d42a2a', '#3a9ad4'], pole: '#e8c21a', wall: '#ecebe4', floor: '#5c5f63', gang: 0, wc: 1 },
+  '1992': { n: 'London Underground 1992 Stock', cars: 8, len: 16.25, wid: 2.62, deep: 1, doors: [[.12, .8], [.37, 1.66], [.63, 1.66], [.88, .8]], seat: 'long', moq: ['#b8202a', '#2a2a6a', '#e0b030'], pole: '#e8c21a', wall: '#e6e4dc', floor: '#585a5e', gang: 0, wc: 1 },
+  '1995': { n: 'London Underground 1995 Stock', cars: 6, len: 17.77, wid: 2.63, deep: 1, doors: [[.11, .8], [.36, 1.66], [.64, 1.66], [.89, .8]], seat: 'long', moq: ['#1a1a1a', '#c8102e', '#e8c21a'], pole: '#e8c21a', wall: '#e9e8e2', floor: '#5a5d60', gang: 0, wc: 1 },
+  '1996': { n: 'London Underground 1996 Stock', cars: 7, len: 17.77, wid: 2.63, deep: 1, doors: [[.11, .8], [.36, 1.66], [.64, 1.66], [.89, .8]], seat: 'long', moq: ['#5a6066', '#2a4a8a', '#c8102e'], pole: '#e8c21a', wall: '#e9e8e2', floor: '#55585c', gang: 0, wc: 1 },
+  '2009': { n: 'London Underground 2009 Stock', cars: 8, len: 16.6, wid: 2.62, deep: 1, doors: [[.13, .8], [.37, 1.66], [.63, 1.66], [.87, .8]], seat: 'long', moq: ['#1a3a8a', '#0098d4', '#c8102e'], pole: '#e8c21a', wall: '#ecebe6', floor: '#4f5458', gang: 0, wc: 1 },
+  'S7': { n: 'London Underground S7 Stock', cars: 7, len: 16.6, wid: 2.92, deep: 0, doors: [[.2, 1.6], [.5, 1.6], [.8, 1.6]], seat: 'long', moq: ['#1d3a8c', '#c8102e', '#7b3f98', '#2e8b57'], pole: '#e8c21a', wall: '#eeede8', floor: '#5a5d61', gang: 1, wc: 1 },
+  'S8': { n: 'London Underground S8 Stock', cars: 8, len: 16.6, wid: 2.92, deep: 0, doors: [[.2, 1.6], [.5, 1.6], [.8, 1.6]], seat: 'mix', moq: ['#1d3a8c', '#c8102e', '#7b3f98', '#2e8b57'], pole: '#e8c21a', wall: '#eeede8', floor: '#5a5d61', gang: 1, wc: 1 },
+  '345': { n: 'Class 345 Aventra', cars: 9, len: 22.5, wid: 2.78, deep: 0, doors: [[.2, 1.6], [.5, 1.6], [.8, 1.6]], seat: 'long', moq: ['#2b2d6e', '#6950a1', '#3f9fd8'], pole: '#9aa0a8', wall: '#f0f0ee', floor: '#4a4d52', gang: 1, wc: 1 },
+  '700': { n: 'Class 700 Desiro City', cars: 8, len: 20.0, wid: 2.8, deep: 0, doors: [[.27, 1.5], [.73, 1.5]], seat: 'trans', moq: ['#2a2e44', '#5a4a8a', '#e9438d'], pole: '#c0c4c8', wall: '#efefea', floor: '#5c5a58', gang: 1, wc: 1 },
+  '465': { n: 'Class 465 Networker', cars: 8, len: 20.0, wid: 2.81, deep: 0, doors: [[.27, 1.6], [.73, 1.6]], seat: 'trans', moq: ['#1e3e7a', '#d4a020', '#5a6a8a'], pole: '#c0c4c8', wall: '#e4e2d8', floor: '#5f5c58', gang: 0, wc: 1 },
+  '450': { n: 'Class 450 Desiro', cars: 8, len: 20.0, wid: 2.8, deep: 0, doors: [[.27, 1.3], [.73, 1.3]], seat: 'trans', moq: ['#3a5a9a', '#d6202a', '#2a2a3a'], pole: '#c0c4c8', wall: '#ecebe4', floor: '#5c5a58', gang: 1, wc: 1 },
+  '377': { n: 'Class 377 Electrostar', cars: 8, len: 20.0, wid: 2.8, deep: 0, doors: [[.27, 1.3], [.73, 1.3]], seat: 'trans', moq: ['#3a4a3a', '#8cc63e', '#2a2a2a'], pole: '#c0c4c8', wall: '#ecebe4', floor: '#5c5a58', gang: 1, wc: 1 },
+  '720': { n: 'Class 720 Aventra', cars: 10, len: 20.0, wid: 2.78, deep: 0, doors: [[.27, 1.5], [.73, 1.5]], seat: 'trans', moq: ['#2a2a3a', '#d70428', '#5a5a6a'], pole: '#c0c4c8', wall: '#f0f0ee', floor: '#4f5257', gang: 1, wc: 1 },
+  '800': { n: 'Class 800 Azuma', cars: 9, len: 26.0, wid: 2.7, deep: 0, doors: [[.06, .9], [.94, .9]], seat: 'trans', moq: ['#a01a2a', '#3a2a2a', '#d4a020'], pole: '#c0c4c8', wall: '#ece9e2', floor: '#4a4442', gang: 1, wc: 1 },
+  '390': { n: 'Class 390 Pendolino', cars: 11, len: 24.0, wid: 2.73, deep: 0, doors: [[.06, .9], [.94, .9]], seat: 'trans', moq: ['#1a2a3a', '#004354', '#c8c8c8'], pole: '#c0c4c8', wall: '#e6e4dc', floor: '#3e3e42', gang: 1, wc: 1 },
+  '357': { n: 'Class 357 Electrostar', cars: 8, len: 20.0, wid: 2.8, deep: 0, doors: [[.27, 1.3], [.73, 1.3]], seat: 'trans', moq: ['#5a1a4a', '#b7007c', '#2a2a2a'], pole: '#c0c4c8', wall: '#ecebe4', floor: '#5c5a58', gang: 1, wc: 1 }
+};
+G.stockOf = L => G.STOCK[L.stock] || G.STOCK['1995'];
+G.nCars = L => L.id === 'WAC' ? 4 : (G.stockOf(L).cars || 7);
+// platform type at a station for a line: deep-level tube, subsurface, modern with platform screen doors, surface (canopies), terminus (shed + buffers)
+const PSD_JUB = { WES: 1, WAT: 1, SWK: 1, LBG: 1 }, TERMINI = { WAT: 1, VIC: 1, CHX: 1, CST: 1, LST: 1, KGX: 1, EUS: 1, FST: 1, SPX: 1 };
+G.platType = (stn, L) => { if (L.t === 'elz') return 'psd'; if (L.id === 'JUB') return PSD_JUB[stn.id] ? 'psd' : 'deep'; if (L.plat === 'sub') return stn.id === 'FAR' ? 'surface' : 'sub';
+  if (L.t === 'nr') { if (L.id === 'TL') return stn.id === 'BLF' || stn.id === 'LBG' ? 'surface' : 'sub'; const j = L.stops.findIndex(s => s.id === stn.id); const end = j === 0 || j === L.stops.length - 1; return TERMINI[stn.id] && end ? 'terminus' : 'surface'; }
+  return 'deep'; };
+// real service patterns: outbound trains from London termini run to different destinations (index 0: direction away from the first stop)
+G.DEST_ALT = {
+  SWR: [['Woking', 'Guildford', 'Portsmouth Harbour', 'Southampton Central', 'Reading', 'Windsor & Eton Riverside', 'Hampton Court', 'Dorking', 'Weymouth', 'Basingstoke'], null],
+  SE: [['Dartford', 'Hastings', 'Sevenoaks', 'Orpington', 'Gravesend', 'Ashford International'], null],
+  SEC: [['Gravesend', 'Dartford', 'Hayes', 'Orpington', 'Sevenoaks'], null],
+  SN: [['Brighton', 'Epsom', 'East Grinstead', 'Littlehampton', 'Eastbourne', 'Bognor Regis'], null],
+  GA: [['Norwich', 'Colchester', 'Southend Victoria', 'Ipswich', 'Chelmsford', 'Braintree'], null],
+  LN: [['Edinburgh', 'Leeds', 'Newcastle', 'York', 'Lincoln', 'Aberdeen'], null],
+  AV: [['Manchester Piccadilly', 'Glasgow Central', 'Birmingham New Street', 'Liverpool Lime Street', 'Holyhead'], null],
+  C2: [['Shoeburyness', 'Southend Central', 'Grays', 'Pitsea'], null],
+  TL: [['Brighton', 'Gatwick Airport', 'Horsham', 'Three Bridges', 'Sevenoaks'], ['Bedford', 'Luton', 'Cambridge', 'Peterborough', 'St Albans City']]
+};
