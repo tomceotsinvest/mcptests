@@ -32,7 +32,7 @@ All geometry is in metres. Station centres sit on their named cross streets on t
 
 ## Open-air section (fictional)
 
-Between 23 St and 18 St the line comes up into a short open cutting, about 170 m from portal to portal. It isn't real: the actual 1 line is underground the whole way here. The cutting has retaining walls with graffiti, chain-link fences, overbridges carrying 21 St and 20 St, streets with moving traffic, buildings with rooftop water tanks, a sky, and sunlight with shadows. Exposure adapts gradually when you leave or enter the tunnel, and the sound changes outdoors (less echo, traffic noise). Sunlight is confined to the area around the cutting, so it never leaks into the tunnels.
+Between 23 St and 18 St the line comes up into a short open cutting, about 200 m from portal to portal. It isn't real: the actual 1 line is underground the whole way here. The cutting has retaining walls with graffiti, chain-link fences, a street overbridge, street trees, streets with moving traffic, buildings with rooftop water tanks, a sky, and sunlight with shadows. Exposure adapts gradually when you leave or enter the tunnel, and the sound changes outdoors (less echo, traffic noise). Sunlight is confined to the area around the cutting, so it never leaks into the tunnels.
 
 ## Files
 

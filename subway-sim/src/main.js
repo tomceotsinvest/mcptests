@@ -49,7 +49,7 @@ const pax = new Passengers(scene, train, stations);
 const audio = new Audio();
 const outdoor = buildOutdoor(scene);
 scene.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
-const FOG_DARK = new THREE.Color(0x060505), FOG_DAY = new THREE.Color(0xb4c0cb);
+const FOG_DARK = new THREE.Color(0x060505), FOG_DAY = new THREE.Color(0xa9c0da);
 let exposure = 1.05, oCamS = 0;
 // pool of station lights shared by the two stations nearest the train (constant light count = no shader recompiles)
 const pool = []; for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xf2f4ff, 0, 34, 1.7); scene.add(l); pool.push(l); }
@@ -204,7 +204,7 @@ function updateLights(dt) {
   const nearCut = -camera.position.z > CUT.a - 260 && -camera.position.z < CUT.b + 260;
   outdoor.sun.intensity = nearCut ? 5.5 : 0; outdoor.update(dt, camera.position, nearCut);
   exposure += ((1.05 - 0.42 * oCamS) - exposure) * Math.min(1, dt * 0.9); renderer.toneMappingExposure = exposure;
-  scene.fog.color.copy(FOG_DARK).lerp(FOG_DAY, oCamS); scene.fog.density = 0.0105 - 0.0072 * oCamS;
+  scene.fog.color.copy(FOG_DARK).lerp(FOG_DAY, oCamS); scene.fog.density = 0.0105 - 0.0085 * oCamS;
   envI += ((inSt ? 0.42 : 0.12) + 0.5 * Math.max(oCamS, oTrain) - envI) * Math.min(1, dt * 1.2); scene.environmentIntensity = envI;
   hemi.intensity = (inSt ? 0.45 : 0.18) + 0.9 * oTrain;
   paxLight.intensity = view === 'pax' ? 1.2 : 0;

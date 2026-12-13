@@ -8,7 +8,7 @@ import { XS, sweepChunks, pathMatrix, instanceAlong } from './world.js';
 import * as TX from './textures.js';
 
 const { a: A, b: B, wallTop: T } = CUT;
-const CROSS = [(34 - 21) * BLOCK_M, (34 - 20) * BLOCK_M]; // 21 St and 20 St overbridges
+const CROSS = [(34 - 20) * BLOCK_M + 35]; // one overbridge (a fictional 20 St crossing) near the far portal
 // skylight fill: outdoor surfaces always receive diffuse sky light (emissive = albedo × k)
 function outMat(canvas, { repeat = [1, 1], k = 0.22, rough = 0.9, color = 0xffffff, metal = 0, srgb = true, extra = {} } = {}) {
   const map = TX.tex(canvas, { repeat, srgb });
@@ -61,7 +61,7 @@ function chainLink() {
 }
 function skyTexture() {
   const c = TX.makeCanvas(1024, 512), g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3f78c4'); gr.addColorStop(0.7, '#8fb7e0'); gr.addColorStop(1, '#d8e3ea');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2d66c2'); gr.addColorStop(0.7, '#78a8e0'); gr.addColorStop(1, '#c4d8ea');
   g.fillStyle = gr; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#c9d3d8'; g.fillRect(0, 256, 1024, 256);
   for (let i = 0; i < 45; i++) { // soft cumulus
     const x = TX.rnd() * 1024, y = TX.rr(60, 220), r = TX.rr(20, 70);
@@ -138,7 +138,7 @@ export function buildOutdoor(scene) {
       for (let k = -7; k <= 7; k++) { const st = place(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 0.42), girderMat), s + e, uc + k * 1.15, T - 0.9); g.add(st); }
       const rail = place(new THREE.Mesh(new THREE.BoxGeometry(span, 1.1, 0.12), girderMat), s + e * 1.02, uc, T + 0.85); rail.castShadow = true; g.add(rail);
     }
-    for (let k = -1; k <= 3; k++) { const ig = place(new THREE.Mesh(new THREE.BoxGeometry(span, 0.7, 0.3), girderMat), s + k * 2.2 - 2.2, uc, T - 0.6); ig.castShadow = true; g.add(ig); }
+    for (let k = 0; k <= 2; k++) { const ig = place(new THREE.Mesh(new THREE.BoxGeometry(span, 0.7, 0.3), girderMat), s + k * 2.2 - 2.2, uc, T - 0.6); ig.castShadow = true; g.add(ig); }
     // cross-street pavement on either side
     for (const side of [1, -1]) { const cw = new THREE.BoxGeometry(80, 0.05, 11); const m = place(new THREE.Mesh(cw, roadMat), s, side > 0 ? XS.wallR + 41 : XS.wallL - 41, T + 0.17); m.receiveShadow = true; g.add(m); }
   }
@@ -166,6 +166,15 @@ export function buildOutdoor(scene) {
       s += w + TX.rr(0, 1.5);
     }
   }
+  // street trees along the cut edge: canopies show above the walls from the cab
+  const leafC = TX.makeCanvas(128, 128), lg2 = leafC.getContext('2d'); lg2.fillStyle = '#3f6b2a'; lg2.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1600; i++) { lg2.fillStyle = ['#2f5a20', '#5d8a35', '#4a7a2c', '#23461a'][i % 4]; lg2.beginPath(); lg2.arc(TX.rnd() * 128, TX.rnd() * 128, TX.rr(2, 5), 0, 7); lg2.fill(); }
+  const leafMat = outMat(leafC, { k: 0.3, rough: 0.9 }), barkMat = outMat(TX.grimePaint('#4a3a2c', 64, 64, 1), { k: 0.2 });
+  const crown = mergeGeometries([new THREE.IcosahedronGeometry(2.6, 1).translate(0, 7.2, 0), new THREE.IcosahedronGeometry(2.0, 1).translate(1.3, 6.2, 0.8), new THREE.IcosahedronGeometry(1.9, 1).translate(-1.2, 6.4, -0.6)]);
+  const trunk = new THREE.CylinderGeometry(0.16, 0.24, 6.0, 8).translate(0, 3.0, 0);
+  const trees = [];
+  for (let s = A - 60; s < B + 60; s += 11) for (const side of [1, -1]) if (!CROSS.some(c => Math.abs(s - c) < 8)) trees.push({ s: s + (side > 0 ? 0 : 5.5), u: side > 0 ? XS.wallR + 2.3 : XS.wallL - 2.3, y: T + 0.15, rot: TX.rnd() * 6, scale: new THREE.Vector3(1, TX.rr(0.85, 1.15), 1) });
+  instanceAlong(g, crown, leafMat, trees, { shadow: true }); instanceAlong(g, trunk, barkMat, trees, { shadow: true });
   // street lamps
   const lampGeo = mergeGeometries([new THREE.CylinderGeometry(0.09, 0.13, 7.5, 8).translate(0, 3.75, 0), new THREE.BoxGeometry(1.8, 0.12, 0.12).translate(-0.85, 7.4, 0), new THREE.BoxGeometry(0.6, 0.18, 0.35).translate(-1.7, 7.3, 0)]);
   const lamps = []; for (let s = s0 + 10; s < s1; s += 26) for (const side of [1, -1]) lamps.push({ s, u: side > 0 ? XS.wallR + 1.2 : XS.wallL - 1.2, y: T + 0.15, rot: side > 0 ? Math.PI : 0 });
@@ -181,8 +190,8 @@ export function buildOutdoor(scene) {
     for (const [x, z] of [[-1.45, -0.85], [1.45, -0.85], [-1.45, 0.85], [1.45, 0.85]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14), tyre); w.rotation.x = Math.PI / 2; w.position.set(x, 0.34, z); car.add(w); }
     if (col === 0xf2c200) { const sign = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.15), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2c0, emissiveIntensity: 0.6 })); sign.position.set(-0.2, 1.6, 0); car.add(sign); }
     car.matrixAutoUpdate = false; g.add(car);
-    const onBridge = i < 3;
-    cars.push(onBridge ? { car, kind: 'bridge', s: CROSS[i % 2] + (i % 2 ? 2.6 : -2.6), u: TX.rr(-60, 50), dir: i % 2 ? 1 : -1, v: TX.rr(8, 12) }
+    const onBridge = i < 2;
+    cars.push(onBridge ? { car, kind: 'bridge', s: CROSS[0] + (i % 2 ? 2.6 : -2.6), u: TX.rr(-60, 50), dir: i % 2 ? 1 : -1, v: TX.rr(8, 12) }
       : { car, kind: 'avenue', side: i % 2 ? 1 : -1, s: TX.rr(s0, s1), v: TX.rr(7, 13) });
   });
   // sky dome + sun
@@ -190,7 +199,7 @@ export function buildOutdoor(scene) {
   sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
   const mid = pathAt((A + B) / 2, {});
   const sun = new THREE.DirectionalLight(0xfff0dc, 0);
-  sun.target.position.set(mid.x, 0, mid.z); sun.position.set(mid.x + 40, 110, mid.z - 25);
+  sun.target.position.set(mid.x, 0, mid.z); sun.position.set(mid.x + 22, 140, mid.z - 30);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -240, right: 240, top: 240, bottom: -240, near: 10, far: 320 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);

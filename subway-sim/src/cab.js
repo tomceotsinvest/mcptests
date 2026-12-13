@@ -41,7 +41,7 @@ export class Cab {
     for (const [x, y, w, h] of [[(END_HOLES.right[0] + END_HOLES.right[1]) / 2, 1.93, 0.72, 0.05], [(END_HOLES.right[0] + END_HOLES.right[1]) / 2, 2.92, 0.72, 0.05], [END_HOLES.right[0] - 0.02, 2.425, 0.05, 1.0], [END_HOLES.right[1] + 0.02, 2.425, 0.05, 1.0]])
       mk(new THREE.BoxGeometry(w, h, 0.06), black, x, y, CAB.z0 + 0.04, 0, 0, 0, g);
     // sun visor (tinted roller blind)
-    mk(new THREE.PlaneGeometry(0.7, 0.16), new THREE.MeshStandardMaterial({ color: 0x1a1408, transparent: true, opacity: 0.75, roughness: 0.3 }), 0.76, 2.82, CAB.z0 + 0.07, 0, 0, 0, g);
+    mk(new THREE.PlaneGeometry(0.7, 0.07), new THREE.MeshStandardMaterial({ color: 0x1a1408, transparent: true, opacity: 0.75, roughness: 0.3 }), 0.76, 2.86, CAB.z0 + 0.07, 0, 0, 0, g);
 
     // --- console desk ---
     mk(new THREE.BoxGeometry(W - 0.04, 0.8, 0.42), console_, xc, F + 0.4, CAB.z0 + 0.23, 0, 0, 0, g);
