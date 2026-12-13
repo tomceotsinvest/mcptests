@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GTA LONDON</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#0c0e12;overflow:hidden;font-family:"Helvetica Neue",Arial,sans-serif;color:#fff;user-select:none}
+#c{position:fixed;inset:0;display:block}
+#loading,#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50}
+#loading{background:#0c0e12}#loading h1,#title h1{font-size:54px;letter-spacing:10px;margin:0;font-weight:900}
+#loading h1 span,#title h1 span{color:#e8362a}#loadmsg{margin-top:18px;color:#9fb0c8;font-size:14px}
+#title{display:none;background:radial-gradient(ellipse at 50% 60%,rgba(10,14,22,.35),rgba(6,8,12,.82));z-index:40}
+#title p{color:#cfd8e6;margin:10px 0 26px;font-size:15px;max-width:520px;text-align:center;line-height:1.5}
+#title button{width:260px;padding:13px;margin:6px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#e8b020;color:#111;cursor:pointer;letter-spacing:1px}
+#title button:hover{background:#ffd24a}#title button.sec{background:rgba(255,255,255,.14);color:#fff}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#toast .t{background:rgba(12,16,24,.88);border:1px solid rgba(255,255,255,.15);padding:8px 16px;border-radius:8px;font-size:14px;animation:tin .25s}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1}}
+#say{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(10,12,16,.82);padding:7px 18px;border-radius:20px;font-size:14px;color:#ffd24a;opacity:0;transition:opacity .4s;z-index:20;pointer-events:none;max-width:70vw;text-align:center}
+#menu{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);min-width:420px;max-width:92vw;background:rgba(14,18,28,.97);border:1px solid rgba(255,255,255,.18);border-radius:12px;z-index:60;box-shadow:0 20px 60px #000a;overflow:hidden}
+#menu .mh{padding:14px 20px;font-size:19px;font-weight:800;background:#1b2436;letter-spacing:.5px}#menu .ms{padding:8px 20px;color:#9fb0c8;font-size:12px;background:#151c2c}
+#menu .mb{max-height:52vh;overflow:auto}
+.mr{display:flex;align-items:center;width:100%;padding:11px 18px;border:0;background:transparent;color:#fff;text-align:left;font-size:14px;cursor:pointer;border-top:1px solid rgba(255,255,255,.06)}
+.mr:hover{background:rgba(255,210,30,.12)}.mr.dis{opacity:.4;cursor:default}.mr .k{width:30px;color:#ffd21a;font-weight:700;font-size:12px}.mr .n{flex:1}.mr .n small{display:block;color:#9fb0c8;font-size:11px;margin-top:2px}.mr .p{color:#7dff9a;font-weight:700;margin-left:12px}.mr.close{color:#9fb0c8}
+#phone{display:none;position:fixed;right:30px;bottom:30px;width:300px;height:580px;background:#0a0c10;border:6px solid #2a2e38;border-radius:34px;z-index:55;box-shadow:0 20px 50px #000b;overflow:hidden}
+#pscreen{position:absolute;inset:0;background:linear-gradient(160deg,#1c2a44,#101624);overflow:auto;padding-bottom:20px}
+.pclock{font-size:54px;font-weight:200;text-align:center;margin-top:44px}.pdate{text-align:center;color:#9fb0c8;font-size:12px;margin-bottom:26px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:0 18px}.papp{background:none;border:0;color:#fff;font-size:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+.papp span{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px}
+.pt{padding:36px 14px 10px;font-size:18px;font-weight:700;background:rgba(0,0,0,.25);display:flex;align-items:center;gap:8px;position:sticky;top:0}.pb{background:none;border:0;color:#ffd21a;font-size:26px;cursor:pointer}
+.pc{padding:12px 16px;font-size:13px}.pc p{color:#c8d4e6}.pbtn{display:block;width:100%;margin:8px 0;padding:10px;border:0;border-radius:8px;background:#e8b020;color:#111;font-weight:700;cursor:pointer}
+.pm{background:rgba(255,255,255,.07);border-radius:10px;padding:10px;margin-bottom:10px}.pm small{display:block;color:#9fb0c8;margin:4px 0}.pm.done{opacity:.6}.pm .pbtn{margin:6px 0 0;padding:7px}
+.pl{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}.pbal{font-size:34px;font-weight:700;color:#7dff9a}.prow{display:flex;gap:8px}h4{margin:14px 0 6px;color:#9fb0c8;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.ps{display:flex;justify-content:space-between;align-items:center;margin:10px 0}.ps input[type=range]{width:140px}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s;z-index:70}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="toast"></div><div id="say"></div><div id="menu"></div><div id="flash"></div>
+<div id="phone"><div id="pscreen"></div></div>
+<div id="title"><h1>GTA <span>LONDON</span></h1><p>A top-down open-world London. Walk, drive, ride the Underground, enter shops, take jobs and stay one step ahead of the Met.</p><button id="btnNew">NEW GAME</button><button id="btnCont" class="sec" style="display:none">CONTINUE</button><button id="btnHelp" class="sec">CONTROLS</button></div>
+<div id="loading"><h1>GTA <span>LONDON</span></h1><div id="loadmsg">Loading…</div></div>
+<script src="js/data.js"></script><script src="js/geo.js"></script><script src="js/roads.js"></script><script src="js/world.js"></script><script src="js/render.js"></script><script src="js/landmarks.js"></script><script src="js/sprites.js"></script><script src="js/entities.js"></script><script src="js/scenes.js"></script><script src="js/transit.js"></script><script src="js/transit2.js"></script><script src="js/ui.js"></script><script src="js/phone.js"></script><script src="js/audio.js"></script><script src="js/missions.js"></script><script src="js/game.js"></script>
+</body></html>
