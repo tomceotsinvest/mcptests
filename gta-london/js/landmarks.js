@@ -5,7 +5,7 @@
 // same north-west sun, so it reads as one consistent 3D city. Ground shadows of buildings are baked in the chunks; dynamic ones are drawn here.
 (function () {
 const G = window.G, sh = G.shade, PXM = 8;
-const KCAM = 1 / 9000; // 1 / camera height in px
+const KCAM = 1 / 6000; // 1 / camera height in px (750 m: tall structures lean visibly away from the screen centre)
 const LIGHT = { x: -0.6, y: -0.8 };
 let cx = 0, cy = 0;
 const pj = (x, y, hm) => { const z = hm * PXM * KCAM; return [x + (x - cx) * z, y + (y - cy) * z]; };
@@ -62,20 +62,48 @@ function towerBridge(c, l) { const br = G.bridges.find(b => /Tower Bridge/i.test
   // suspension chains to the shore
   const chains = { d: 1e9, f: () => { for (const s of [-1, 1]) for (const side of [-1, 1]) { const t = T[s > 0 ? 1 : 0]; const ox = -dy * side * 12 * PXM, oy = dx * side * 12 * PXM; const end = [t[0] + dx * s * 82 * PXM + ox, t[1] + dy * s * 82 * PXM + oy]; const st = [t[0] + dx * s * 9 * PXM + ox, t[1] + dy * s * 9 * PXM + oy]; const N = 12; c.beginPath(); for (let k = 0; k <= N; k++) { const f = k / N; const z = 40 * (1 - f) * (1 - f) + 8 * f; const p = pj(st[0] + (end[0] - st[0]) * f, st[1] + (end[1] - st[1]) * f, z); k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.strokeStyle = '#6c9ec4'; c.lineWidth = 2; c.stroke(); } } };
   [chains, ...parts, walk].sort((a, b) => b.d - a.d).forEach(p => p.f()); }
-function eye(c, l, t) { // wheel plane parallel to the riverbank; A-frame legs on the land side; 32 capsules
+let shCv = null;
+function eye(c, l, t) { // vertical wheel, plane parallel to the riverbank; A-frame on the land side; 32 capsules on the outside of the rim
   if (!l.u) { G.river.bank.dist(l.x, l.y, 4000); const s = G.river.bank.seg; let ux = 0, uy = 1; if (s) { ux = s[2] - s[0]; uy = s[3] - s[1]; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L; } l.u = [ux, uy]; let nx = -uy, ny = ux; if (G.inRiver(l.x + nx * 200, l.y + ny * 200)) { nx = -nx; ny = -ny; } l.land = [nx, ny]; }
-  const [ux, uy] = l.u, [nx, ny] = l.land; const Rm = 60, hub = 70, N = 64; const P3 = (th, off = 0) => [l.x + ux * Math.cos(th) * Rm * PXM + nx * off * PXM, l.y + uy * Math.cos(th) * Rm * PXM + ny * off * PXM, hub + Math.sin(th) * Rm];
-  // shadow on the ground (sun from NW, ~45 deg)
-  c.fillStyle = 'rgba(0,0,0,0.22)'; c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= N; i++) { const p = P3(i / N * Math.PI * 2); const sx = p[0] - LIGHT.x * p[2] * PXM * 0.6, sy = p[1] - LIGHT.y * p[2] * PXM * 0.6; i ? c.lineTo(sx, sy) : c.moveTo(sx, sy); } c.stroke();
-  // legs (A-frame) from the land side to the hub
-  const hubP = [l.x, l.y, hub]; for (const s of [-1, 1]) seg3(c, [l.x + nx * 55 * PXM + ux * s * 18 * PXM, l.y + ny * 55 * PXM + uy * s * 18 * PXM, 0], hubP, '#d8dde0', 5);
-  // rim (two rings, cable spokes), drawn back-to-front
-  const rot = t * 0.026; for (const off of [-3, 3]) { c.beginPath(); for (let i = 0; i <= N; i++) { const p = P3(i / N * Math.PI * 2, off); const q = pj(p[0], p[1], p[2]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.strokeStyle = '#eef1f3'; c.lineWidth = 2.6; c.stroke(); }
-  c.strokeStyle = 'rgba(230,235,240,0.55)'; c.lineWidth = 0.6; c.beginPath(); const hp = pj(hubP[0], hubP[1], hubP[2]); for (let i = 0; i < 32; i++) { const p = P3(i / 32 * Math.PI * 2 + rot); const q = pj(p[0], p[1], p[2]); c.moveTo(hp[0], hp[1]); c.lineTo(q[0], q[1]); } c.stroke();
-  // capsules hang outside the rim on the river side
-  const caps = []; for (let i = 0; i < 32; i++) { const th = i / 32 * Math.PI * 2 + rot; const p = P3(th, -6); caps.push([p, Math.hypot(p[0] - cx, p[1] - cy)]); } caps.sort((a, b) => b[1] - a[1]);
-  for (const [p] of caps) { const q = pj(p[0], p[1], p[2]); const s = 1 + p[2] * PXM * KCAM; c.save(); c.translate(q[0], q[1]); c.rotate(Math.atan2(uy, ux)); c.fillStyle = 'rgba(160,200,225,0.95)'; c.beginPath(); c.ellipse(0, 0, 4 * PXM * s, 2 * PXM * s, 0, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.stroke(); c.restore(); }
-  c.fillStyle = '#9aa3a8'; c.beginPath(); c.arc(hp[0], hp[1], 4 * PXM * (1 + hub * PXM * KCAM) * 0.5, 0, 7); c.fill(); }
+  const [ux, uy] = l.u, [nx, ny] = l.land; const Rm = 60, hub = 70, NS = 96, rot = t * 0.026;
+  // point on the wheel: angle th in the wheel plane, radius r (m), offset along the axle (m, + = land side)
+  const W = (th, r, off = 0) => [l.x + (ux * Math.cos(th) * r + nx * off) * PXM, l.y + (uy * Math.cos(th) * r + ny * off) * PXM, hub + Math.sin(th) * r];
+  const S = z => 1 + z * PXM * KCAM; const P = q => pj(q[0], q[1], q[2]);
+  const legs = []; for (const s of [-1, 1]) legs.push([[l.x + (nx * 34 + ux * s * 26) * PXM, l.y + (ny * 34 + uy * s * 26) * PXM, 0], [l.x + nx * 10 * PXM, l.y + ny * 10 * PXM, hub]]);
+  const stays = []; for (const s of [-1, 1]) stays.push([[l.x + (nx * 62 + ux * s * 8) * PXM, l.y + (ny * 62 + uy * s * 8) * PXM, 0], [l.x + nx * 10 * PXM, l.y + ny * 10 * PXM, hub]]);
+  // ---- ground shadow: everything traced into one opaque mask, blitted once (no double darkening)
+  const SX = G.SUN.x * PXM * (G.SH_K || 0.42), SY = G.SUN.y * PXM * (G.SH_K || 0.42); const gs = q => [q[0] + SX * q[2], q[1] + SY * q[2]];
+  const cv = c.canvas; if (!shCv) shCv = document.createElement('canvas'); if (shCv.width !== cv.width || shCv.height !== cv.height) { shCv.width = cv.width; shCv.height = cv.height; }
+  const m = shCv.getContext('2d'); m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, shCv.width, shCv.height); m.setTransform(c.getTransform()); m.strokeStyle = m.fillStyle = '#000'; m.lineCap = 'round';
+  const ln = (a, b, w) => { const p = gs(a), q = gs(b); m.lineWidth = w * PXM; m.beginPath(); m.moveTo(p[0], p[1]); m.lineTo(q[0], q[1]); m.stroke(); };
+  m.lineWidth = 2.2 * PXM; m.beginPath(); for (let i = 0; i <= NS; i++) { const p = gs(W(i / NS * Math.PI * 2, Rm)); i ? m.lineTo(p[0], p[1]) : m.moveTo(p[0], p[1]); } m.stroke();
+  for (let i = 0; i < 64; i++) { const th = i / 64 * Math.PI * 2 + rot; ln(W(0, 0, i % 2 ? 9 : -9), W(th, Rm), 0.25); }
+  for (const [a, b] of legs) ln(a, b, 2.4); for (const [a, b] of stays) ln(a, b, 0.4); ln(W(0, 0, -12), W(0, 0, 12), 3.5);
+  for (let i = 0; i < 32; i++) { const th = i / 32 * Math.PI * 2 + rot; const p = gs(W(th, Rm + 4.5)); m.beginPath(); m.ellipse(p[0], p[1], 4 * PXM, 2.1 * PXM, Math.atan2(ny, nx), 0, 7); m.fill(); }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.3; c.drawImage(shCv, 0, 0); c.restore();
+  // ---- the structure: primitives sorted by height (seen from above, higher parts cover lower ones)
+  const it = []; const tube = (a, b, w, col, cap = 'round') => { const p = P(a), q = P(b), z = (a[2] + b[2]) / 2; c.lineCap = cap; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.strokeStyle = col; c.lineWidth = w * PXM * S(z); c.stroke(); };
+  // base plinths
+  for (const [a] of legs) { const q = P(a); c.fillStyle = '#8c8a84'; c.beginPath(); c.arc(q[0], q[1], 2.6 * PXM, 0, 7); c.fill(); c.strokeStyle = '#5f5d58'; c.lineWidth = 1; c.stroke(); }
+  // A-frame legs: tapered white tubes, lit side / shade side, split so the rim can pass over them
+  for (const [a, b] of legs) for (let k = 0; k < 10; k++) { const f0 = k / 10, f1 = (k + 1) / 10; const A = a.map((v, i) => v + (b[i] - v) * f0), B = a.map((v, i) => v + (b[i] - v) * f1); const w = 2.6 - 1.2 * f0; it.push([(A[2] + B[2]) / 2, () => { tube(A, B, w, '#b9bfc4', 'butt'); tube(A.map((v, i) => i < 2 ? v + (i ? LIGHT.y : LIGHT.x) * w * 1.6 : v), B.map((v, i) => i < 2 ? v + (i ? LIGHT.y : LIGHT.x) * w * 1.6 : v), w * 0.55, '#eef1f3', 'butt'); }]); }
+  for (const [a, b] of stays) for (let k = 0; k < 6; k++) { const A = a.map((v, i) => v + (b[i] - v) * k / 6), B = a.map((v, i) => v + (b[i] - v) * (k + 1) / 6); it.push([(A[2] + B[2]) / 2, () => tube(A, B, 0.3, 'rgba(70,75,80,0.8)')]); }
+  // spindle and hub
+  it.push([hub + 0.5, () => { tube(W(0, 0, -12), W(0, 0, 12), 3.4, '#8f989e'); tube(W(0, 0, -12), W(0, 0, 12), 1.4, '#c3cacf'); for (const o of [-12, 12]) { const q = P(W(0, 0, o)); c.fillStyle = '#6d757b'; c.beginPath(); c.arc(q[0], q[1], 1.9 * PXM * S(hub), 0, 7); c.fill(); } }]);
+  // cable spokes (64, alternating to each end of the spindle), split in four so the rim and capsules sort correctly
+  for (let i = 0; i < 64; i++) { const th = i / 64 * Math.PI * 2 + rot; const a = W(0, 0, i % 2 ? 9 : -9), b = W(th, Rm - 1.5); for (let k = 0; k < 4; k++) { const A = a.map((v, j) => v + (b[j] - v) * k / 4), B = a.map((v, j) => v + (b[j] - v) * (k + 1) / 4); it.push([(A[2] + B[2]) / 2 - 0.2, () => tube(A, B, 0.16, 'rgba(225,230,234,0.75)')]); } }
+  // rim: triangular truss of two outer tubes and one inner tube with lacing
+  for (let i = 0; i < NS; i++) { const t0 = i / NS * Math.PI * 2, t1 = (i + 1) / NS * Math.PI * 2; const z = hub + Math.sin((t0 + t1) / 2) * Rm;
+    it.push([z, () => { const o0 = W(t0, Rm, -2.6), o1 = W(t1, Rm, -2.6), p0 = W(t0, Rm, 2.6), p1 = W(t1, Rm, 2.6), i0 = W(t0, Rm - 4), i1 = W(t1, Rm - 4);
+      const A = P(o0), B = P(o1), C = P(p1), D = P(p0); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.lineTo(C[0], C[1]); c.lineTo(D[0], D[1]); c.closePath(); const up = Math.cos((t0 + t1) / 2); c.fillStyle = `rgba(${200 + 30 * Math.max(0, -up * Math.sign(ux * LIGHT.x + uy * LIGHT.y || 1)) | 0},210,215,0.35)`; c.fill();
+      tube(i0, i1, 0.7, '#d5dade'); tube(o0, i0, 0.25, '#b8bfc4'); tube(p0, i1, 0.25, '#b8bfc4'); tube(o0, o1, 0.9, '#eef1f3'); tube(p0, p1, 0.9, '#fbfcfc'); }]); }
+  // capsules: glass ovoids, long axis along the axle, kept level, on the outside of the rim
+  for (let i = 0; i < 32; i++) { const th = i / 32 * Math.PI * 2 + rot; const q3 = W(th, Rm + 4.5); it.push([q3[2] + 1.5, () => { const q = P(q3), s = S(q3[2] + 2), ang = Math.atan2(ny, nx); c.save(); c.translate(q[0], q[1]); c.rotate(ang);
+    const a = 4 * PXM * s, b = 2.1 * PXM * s; c.fillStyle = '#4c6070'; c.beginPath(); c.ellipse(-LIGHT.x * 0.4 * PXM, -LIGHT.y * 0.4 * PXM, a, b, 0, 0, 7); c.fill();
+    const g = c.createLinearGradient(-a, -b, a, b); g.addColorStop(0, '#d9eef8'); g.addColorStop(0.5, '#93bfd8'); g.addColorStop(1, '#5f8aa4'); c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, a, b, 0, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(-a * 0.25, -b * 0.3, a * 0.45, b * 0.28, 0, 0, 7); c.fill(); c.strokeStyle = '#f5f7f8'; c.lineWidth = 0.45 * PXM * s; c.beginPath(); c.ellipse(0, 0, a, b, 0, 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(40,50,60,0.5)'; c.lineWidth = 0.15 * PXM * s; c.beginPath(); for (const f of [-0.5, 0, 0.5]) { c.moveTo(f * a, -b * Math.sqrt(1 - f * f)); c.lineTo(f * a, b * Math.sqrt(1 - f * f)); } c.stroke(); c.restore(); }]); }
+  it.sort((a, b) => a[0] - b[0]); for (const x of it) x[1](); c.lineCap = 'butt'; }
 // ---------- per frame
 G.drawDyn = (c, cam, vw, vh, z, t) => { cx = cam.x; cy = cam.y; const hw = vw / z / 2 + 900, hh = vh / z / 2 + 900; const vis = (x, y) => Math.abs(x - cx) < hw && Math.abs(y - cy) < hh;
   const items = []; for (const b of G.dynBlds) if (vis(b.cx, b.cy)) items.push([b.cx, b.cy, () => b.dyn === 'shard' ? shard(c, b) : b.dyn === 'gherkin' ? gherkin(c, b) : b.dyn === 'tower' ? tower(c, b) : b.dyn === 'bt' ? bt(c, b.lmd) : tower(c, b)]);

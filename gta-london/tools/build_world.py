@@ -240,6 +240,8 @@ print('buildings', len(blds), 'with units', sum(1 for b in blds if 'u' in b), 'u
 
 # ============================================================= NATURE / WATER
 nat = load('nature.json')
+# pedestrian squares mapped as highway areas (Trafalgar Square, Leicester Square, station forecourts...)
+ped_areas = [e for e in load('roads.json') if e.get('tags', {}).get('area') == 'yes' and e['tags'].get('highway') in ('pedestrian', 'footway')]
 def polys_of(e):
     if e['type'] == 'way' and e.get('geometry'): return [[P(g['lat'], g['lon']) for g in e['geometry']]]
     if e['type'] == 'relation':
@@ -247,7 +249,7 @@ def polys_of(e):
         return [r for r in chain(outs) if len(r) > 3]
     return []
 areas = []
-for e in nat:
+for e in nat + ped_areas:
     t = e.get('tags', {})
     k = None
     if t.get('leisure') in ('park', 'garden'): k = 'park' if t.get('leisure') == 'park' else 'garden'
@@ -258,7 +260,7 @@ for e in nat:
     elif t.get('natural') == 'water' and t.get('water') != 'river' and 'Thames' not in t.get('name', ''): k = 'water'
     elif t.get('waterway') == 'dock': k = 'water'
     elif t.get('amenity') == 'parking': k = 'parking'
-    elif t.get('place') == 'square' or 'area:highway' in t: k = 'paved'
+    elif t.get('place') == 'square' or 'area:highway' in t or (t.get('area') == 'yes' and t.get('highway') in ('pedestrian', 'footway')): k = 'paved'
     elif t.get('landuse') == 'construction': k = 'cons'
     if not k: continue
     for r in polys_of(e):
