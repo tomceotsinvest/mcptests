@@ -7,7 +7,7 @@ G.trains = []; G.tev = []; G.tscenes = new Map();
 const lenRU = L => L.mode.cars * (CAR + 1) * L.k;
 G.destName = (L, dir) => { if (L.loop) return L.n + ' line (' + (dir > 0 ? 'clockwise' : 'anticlockwise') + ')'; const s = L.stops; return G.stn[s[dir > 0 ? s.length - 1 : 0].id].n; };
 G.initTransit = () => {
-  G.lines.forEach(L => { const n = Math.max(2, Math.round(L.D / (L.t === 'tube' ? 2300 : L.t === 'dlr' ? 2200 : 2800))); for (let i = 0; i < n; i++) { const si = Math.floor((i + .5) / n * L.stops.length) % L.stops.length; const tr = { id: G.trains.length, line: L, si, s: L.stops[si].d, v: 0, dir: L.loop ? 1 : (i % 2 ? -1 : 1), state: 'dwell', dw: 3 + rnd() * 12, dwT: 18, door: 0, vf: .92 + rnd() * .1, delay: 0, ann: 0 }; if (!L.loop) { if (si === L.stops.length - 1) tr.dir = -1; if (si === 0) tr.dir = 1; } G.trains.push(tr); } });
+  G.lines.forEach(L => { const n = Math.max(3, Math.round(L.stops.length * (L.t === 'tube' ? 1.1 : 0.8))); for (let i = 0; i < n; i++) { const si = Math.floor((i + .5) / n * L.stops.length) % L.stops.length; const tr = { id: G.trains.length, line: L, si, s: L.stops[si].d, v: 0, dir: L.loop ? 1 : (i % 2 ? -1 : 1), state: 'dwell', dw: 3 + rnd() * 12, dwT: 18, door: 0, vf: .92 + rnd() * .1, delay: 0, ann: 0 }; if (!L.loop) { if (si === L.stops.length - 1) tr.dir = -1; if (si === 0) tr.dir = 1; } G.trains.push(tr); } });
   // bus stop shelters added by buses module
 };
 const nextTgt = tr => { const L = tr.line, st = L.stops, n = st.length; if (L.loop) { tr.nsi = (tr.si + 1) % n; tr.tgt = tr.nsi === 0 ? L.D : st[tr.nsi].d; } else { if (tr.dir > 0 && tr.si >= n - 1) tr.dir = -1; else if (tr.dir < 0 && tr.si <= 0) tr.dir = 1; tr.nsi = tr.si + tr.dir; tr.tgt = st[tr.nsi].d; } };

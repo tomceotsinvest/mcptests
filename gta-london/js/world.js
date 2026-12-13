@@ -8,13 +8,15 @@ G.buildWorld = function () {
   const rnd = G.rng(2024), kind = new Uint8Array(GW * GH); G.kind = kind; G.GW = GW; G.GH = GH;
   const at = (cx, cy) => (cx < 0 || cy < 0 || cx >= GW || cy >= GH) ? 9 : kind[cy * GW + cx];
   const stamp = (x0, y0, x1, y1, f) => { for (let cy = Math.max(0, Math.floor(y0 / CS)); cy <= Math.min(GH - 1, Math.floor(y1 / CS)); cy++) for (let cx = Math.max(0, Math.floor(x0 / CS)); cx <= Math.min(GW - 1, Math.floor(x1 / CS)); cx++) f(cx, cy, cx * CS + CS / 2, cy * CS + CS / 2); };
-  // water
+  // water: Thames, docks/lakes, canals (all OSM)
   const rp = G.river.pts, HW = G.RIVER_HW;
   for (let i = 0; i < rp.length - 1; i++) { const a = rp[i], b = rp[i + 1]; stamp(Math.min(a[0], b[0]) - HW - 14, Math.min(a[1], b[1]) - HW - 14, Math.max(a[0], b[0]) + HW + 14, Math.max(a[1], b[1]) + HW + 14, (cx, cy, x, y) => { if (G.dps(x, y, a[0], a[1], b[0], b[1]) < HW + 10) kind[cy * GW + cx] = K.WATER; }); }
+  G.waters.forEach(w => stamp(w.x0 - CS, w.y0 - CS, w.x1 + CS, w.y1 + CS, (cx, cy, x, y) => { const h = CS / 2 + 3; if (G.pip(w.poly, x, y) || G.pip(w.poly, x - h, y - h) || G.pip(w.poly, x + h, y - h) || G.pip(w.poly, x - h, y + h) || G.pip(w.poly, x + h, y + h)) kind[cy * GW + cx] = K.WATER; }));
+  G.canals.forEach(p => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], r = G.CANAL_HW; stamp(Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r, (cx, cy, x, y) => { if (G.dps(x, y, a[0], a[1], b[0], b[1]) < r) kind[cy * GW + cx] = K.WATER; }); } });
   // parks
   G.parks.forEach(p => stamp(p.x0, p.y0, p.x1, p.y1, (cx, cy, x, y) => { if (kind[cy * GW + cx] === 0 && G.pip(p.poly, x, y)) kind[cy * GW + cx] = K.PARK; }));
-  // rail corridors
-  G.railPolys.forEach(({ p }) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; stamp(Math.min(a[0], b[0]) - 20, Math.min(a[1], b[1]) - 20, Math.max(a[0], b[0]) + 20, Math.max(a[1], b[1]) + 20, (cx, cy, x, y) => { if (G.dps(x, y, a[0], a[1], b[0], b[1]) < 18 && kind[cy * GW + cx] !== K.WATER) kind[cy * GW + cx] = K.RAIL; }); } });
+  // rail corridors (reserved before roads/buildings; roads then cross on bridges or under viaducts)
+  G.railPolys.forEach(r => { const p = r.p; for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], h = Math.max(r.hw[i], r.hw[i + 1]) + 3; stamp(Math.min(a[0], b[0]) - h, Math.min(a[1], b[1]) - h, Math.max(a[0], b[0]) + h, Math.max(a[1], b[1]) + h, (cx, cy, x, y) => { if (G.dps(x, y, a[0], a[1], b[0], b[1]) < h && kind[cy * GW + cx] !== K.WATER) kind[cy * GW + cx] = K.RAIL; }); } });
   // roads
   G.buildRoads();
   const R = G.roads, N = R.nodes;
@@ -22,9 +24,19 @@ G.buildWorld = function () {
   G.bridgeEdges = R.edges.filter(e => e.bridge);
   // nodes: junction discs
   N.forEach(n => { if (n.deg < 3 && !n.ring) return; const r = n.hw; stamp(n.x - r, n.y - r, n.x + r, n.y + r, (cx, cy, x, y) => { const i = cy * GW + cx; if (Math.hypot(x - n.x, y - n.y) < r - 2 && kind[i] !== K.WATER && kind[i] !== K.ROAD) kind[i] = K.PAVE; }); });
-  // landmark reservations
-  G.lms.forEach(l => { if (l.w) stamp(l.x0, l.y0, l.x1, l.y1, (cx, cy) => { const i = cy * GW + cx; if (kind[i] === 0 || kind[i] === K.PARK) kind[i] = K.RES; }); });
-  G.rabts.forEach(r => stamp(r.x - r.r, r.y - r.r, r.x + r.r, r.y + r.r, (cx, cy, x, y) => { if (Math.hypot(x - r.x, y - r.y) < r.r - 21) kind[cy * GW + cx] = K.PLAZA; }));
+  // landmark footprints: shrink away from roads/rail/water so set-pieces never sit on infrastructure
+  const bad = k => k === K.ROAD || k === K.PAVE || k === K.RAIL || k === K.WATER;
+  G.lmFit = [];
+  G.lms.forEach(l => { if (!l.w) return; let x0 = Math.ceil(l.x0 / CS), y0 = Math.ceil(l.y0 / CS), x1 = Math.floor(l.x1 / CS), y1 = Math.floor(l.y1 / CS);
+    const cnt = (ax, ay, bx, by) => { let n = 0; for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) if (bad(at(x, y))) n++; return n; };
+    for (let it = 0; it < 80 && x1 - x0 > 3 && y1 - y0 > 3; it++) { const sides = [cnt(x0, y0, x1, y0), cnt(x0, y1, x1, y1), cnt(x0, y0, x0, y1), cnt(x1, y0, x1, y1)]; const m = Math.max(...sides); if (!m) break; const i = sides.indexOf(m); if (i === 0) y0++; else if (i === 1) y1--; else if (i === 2) x0++; else x1--; }
+    const left = cnt(x0, y0, x1, y1); const ow = l.w, oh = l.h; if (left || (x1 - x0 + 1) * CS < ow * 0.55 || (y1 - y0 + 1) * CS < oh * 0.55) { // relocate nearby at (up to) original size instead
+      let best = null; for (const f of [1, 0.85, 0.7, 0.55]) { const cw = Math.max(4, Math.round(ow * f / CS)), ch = Math.max(4, Math.round(oh * f / CS)), bx = Math.round(l.x / CS - cw / 2), by = Math.round(l.y / CS - ch / 2); let bd = 1e9; for (let dy = -40; dy <= 40; dy += 1) for (let dx = -40; dx <= 40; dx += 1) { const d = dx * dx + dy * dy; if (d >= bd) continue; if (!cnt(bx + dx, by + dy, bx + dx + cw - 1, by + dy + ch - 1)) { bd = d; best = [bx + dx, by + dy, bx + dx + cw - 1, by + dy + ch - 1]; } } if (best) break; }
+      if (!best) { G.lmFit.push([l.id, 'dropped']); l.w = 0; l.h = 0; return; } [x0, y0, x1, y1] = best; G.lmFit.push([l.id, 'moved']); }
+    l.x0 = x0 * CS; l.y0 = y0 * CS; l.x1 = (x1 + 1) * CS; l.y1 = (y1 + 1) * CS; l.w = l.x1 - l.x0; l.h = l.y1 - l.y0; l.x = (l.x0 + l.x1) / 2; l.y = (l.y0 + l.y1) / 2; if (l.w < ow || l.h < oh) G.lmFit.push([l.id, Math.round(l.w) + 'x' + Math.round(l.h), 'from ' + ow + 'x' + oh]); });
+  G.lms.forEach(l => { if (l.w) stamp(l.x0, l.y0, l.x1 - 1, l.y1 - 1, (cx, cy) => { const i = cy * GW + cx; if (kind[i] === 0 || kind[i] === K.PARK) kind[i] = K.RES; }); });
+  // squares / circuses: set-pieces sit on the nearest open (non-road) ground
+  G.rabts.forEach(r => { if (!bad(at(Math.floor(r.x / CS), Math.floor(r.y / CS)))) return; for (let d = CS; d < 220; d += CS) { let ok = null; for (let a = 0; a < 6.28 && !ok; a += 0.4) { const x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; let fine = true; for (let q = -2; q <= 2 && fine; q++) for (let w = -2; w <= 2; w++) if (bad(at(Math.floor(x / CS) + q, Math.floor(y / CS) + w))) { fine = false; break; } if (fine) ok = [x, y]; } if (ok) { r.x = ok[0]; r.y = ok[1]; break; } } });
   // ---------- structures
   const blds = G.blds = []; const bh = G.bh = new Map(); const BC = 128;
   const addB = b => { b.id = blds.length; blds.push(b); for (let x = Math.floor(b.x / BC); x <= Math.floor((b.x + b.w) / BC); x++) for (let y = Math.floor(b.y / BC); y <= Math.floor((b.y + b.h) / BC); y++) { const k = x * 512 + y; let l = bh.get(k); if (!l) bh.set(k, l = []); l.push(b); } return b; };
@@ -47,7 +59,7 @@ G.buildWorld = function () {
   // station kiosks
   G.stationList = Object.values(G.stn);
   G.stationList.forEach(s => {
-    const lmB = G.lms.find(l => l.st === s.id); if (lmB) { s.b = lmB.b; s.door = lmB.b.door; s.big = true; lmB.b.stn = s.id; lmB.b.kind = 'station'; return; }
+    const lmB = G.lms.find(l => l.st === s.id && l.b); if (lmB) { s.b = lmB.b; s.door = lmB.b.door; s.big = true; lmB.b.stn = s.id; lmB.b.kind = 'station'; return; }
     const sizes = [[5, 4, 's'], [5, 4, 'n'], [4, 5, 'w'], [4, 5, 'e']]; let best = null, bd = 1e12; const cxs = Math.floor(s.x / CS), cys = Math.floor(s.y / CS);
     for (let R2 = 0; R2 < 2 && !best; R2++) { const rr = R2 ? 60 : 26; for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const d2 = dx * dx + dy * dy; if (d2 >= bd) continue; for (const [w, h, side] of sizes) { const x = cxs + dx, y = cys + dy; if (!free(x, y, w, h)) continue; const pr = sideProbe(x, y, w, h); if (pr[side].length >= 3) { bd = d2; best = { x, y, w, h, pr, side }; } } } }
     if (!best) { for (let r = 1; r < 90 && !best; r++) for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; if (free(cxs + dx, cys + dy, 5, 4)) { best = { x: cxs + dx, y: cys + dy, w: 5, h: 4, pr: sideProbe(cxs + dx, cys + dy, 5, 4), side: null, carve: 1 }; break; } } }
@@ -120,9 +132,10 @@ G.collide = (x, y, r, out) => {
   out = out || {}; let hit = 0, nx = 0, ny = 0; const px = x, py = y;
   G.bldsNear(x, y, r + 4, b => { const cx = G.clamp(x, b.x, b.x + b.w), cy = G.clamp(y, b.y, b.y + b.h); let dx = x - cx, dy = y - cy; const d2 = dx * dx + dy * dy; if (d2 >= r * r) return; if (d2 > 0.0001) { const d = Math.sqrt(d2); x = cx + dx / d * r; y = cy + dy / d * r; nx += dx / d; ny += dy / d; } else { const l = x - b.x, rr = b.x + b.w - x, t = y - b.y, bt = b.y + b.h - y; const m = Math.min(l, rr, t, bt); if (m === l) { x = b.x - r; nx -= 1; } else if (m === rr) { x = b.x + b.w + r; nx += 1; } else if (m === t) { y = b.y - r; ny -= 1; } else { y = b.y + b.h + r; ny += 1; } } hit = 1; });
   G.treesNear(x, y, r + 14, t => { const tr = t.st ? 3 : 4; const dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy); if (d < r + tr && d > 0.001) { x = t.x + dx / d * (r + tr); y = t.y + dy / d * (r + tr); nx += dx / d; ny += dy / d; hit = 1; } });
-  // rail cells
+  // rail + water cells
+  let onBr;
   const cx0 = Math.floor((x - r) / CS), cx1 = Math.floor((x + r) / CS), cy0 = Math.floor((y - r) / CS), cy1 = Math.floor((y + r) / CS);
-  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const k = (cx < 0 || cy < 0 || cx >= GW || cy >= GH) ? 5 : G.kind[cy * GW + cx]; if (k !== 5 && k !== 3) continue; if (k === 3 && !(x > 0)) continue; const bx = cx * CS, by = cy * CS; const qx = G.clamp(x, bx, bx + CS), qy = G.clamp(y, by, by + CS); const dx = x - qx, dy = y - qy; const d2 = dx * dx + dy * dy; if (k === 3) continue; if (d2 < r * r && d2 > 0.0001) { const d = Math.sqrt(d2); x = qx + dx / d * r; y = qy + dy / d * r; nx += dx / d; ny += dy / d; hit = 1; } else if (d2 <= 0.0001) { const l = x - bx, rr = bx + CS - x, t = y - by, bt = by + CS - y; const m = Math.min(l, rr, t, bt); if (m === l) x = bx - r; else if (m === rr) x = bx + CS + r; else if (m === t) y = by - r; else y = by + CS + r; hit = 1; } }
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const k = (cx < 0 || cy < 0 || cx >= GW || cy >= GH) ? 5 : G.kind[cy * GW + cx]; if (k !== 5 && k !== 3) continue; if (k === 3 && !(x > 0)) continue; const bx = cx * CS, by = cy * CS; const qx = G.clamp(x, bx, bx + CS), qy = G.clamp(y, by, by + CS); const dx = x - qx, dy = y - qy; const d2 = dx * dx + dy * dy; if (k === 3) { if (onBr === undefined) onBr = G.onBridge(x, y) || G.onBridge(px, py); if (onBr) continue; } if (d2 < r * r && d2 > 0.0001) { const d = Math.sqrt(d2); x = qx + dx / d * r; y = qy + dy / d * r; nx += dx / d; ny += dy / d; hit = 1; } else if (d2 <= 0.0001) { const l = x - bx, rr = bx + CS - x, t = y - by, bt = by + CS - y; const m = Math.min(l, rr, t, bt); if (m === l) x = bx - r; else if (m === rr) x = bx + CS + r; else if (m === t) y = by - r; else y = by + CS + r; hit = 1; } }
   // river
   const rd = G.river.idx.dist(x, y, G.RIVER_HW + r + 8); if (rd < G.RIVER_HW + 3 + r && !G.onBridge(x, y)) { const dx = x - G.river.idx.nx, dy = y - G.river.idx.ny, d = Math.hypot(dx, dy) || 1; const tgt = G.RIVER_HW + 3 + r; x = G.river.idx.nx + dx / d * tgt; y = G.river.idx.ny + dy / d * tgt; nx += dx / d; ny += dy / d; hit = 1; }
   // lakes
@@ -132,4 +145,22 @@ G.collide = (x, y, r, out) => {
 };
 G.solidPt = (x, y) => { let s = false; G.bldsNear(x, y, 1, b => { if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) s = true; }); if (s) return true; const k = G.kindAt(x, y); return k === 5 || k === 9; };
 G.los = (x0, y0, x1, y1) => { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 10); for (let i = 1; i < n; i++) { const t = i / n; if (G.solidPt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false; } return true; };
+})();
+// ===== automated geometry validation (run in tests: G.validateWorld()) =====
+(function () {
+const G = window.G;
+G.validateWorld = () => {
+  const R = G.roads, N = R.nodes, out = { bldOnRoad: 0, bldOnRail: 0, bldOnWater: 0, bldInPark: 0, lmOnRoad: 0, roadComponents: 0, deadEndsInBld: 0, stationsOffLine: 0, tubeOnSurface: 0, samples: [] };
+  const rectHit = (b, f) => { for (let y = b.y + 3; y < b.y + b.h - 2; y += 6) for (let x = b.x + 3; x < b.x + b.w - 2; x += 6) if (f(x, y)) return [x, y]; return null; };
+  const onRoad = (x, y) => { const ne = G.nearEdge(x, y, 60); return ne && ne.d < ne.e.w / 2 - 1; };
+  const onRail = (x, y) => { const d = G.railIdx.dist(x, y, 40), s = G.railIdx.seg; return s && d < G.railPolys[s[4]].hw[s[5]] - 2; };
+  const onWater = (x, y) => G.riverDist(x, y, 120) < G.RIVER_HW - 2 || !!G.waterAt(x, y);
+  for (const b of G.blds) { let p; if ((p = rectHit(b, onRoad))) { (b.lm ? out.lmOnRoad++ : out.bldOnRoad++); out.samples.length < 8 && out.samples.push(['road', b.name || b.kind, p]); } if ((p = rectHit(b, onRail))) { out.bldOnRail++; out.samples.length < 8 && out.samples.push(['rail', b.name || b.kind, p]); } if (rectHit(b, onWater)) out.bldOnWater++; if (!b.lm && rectHit(b, (x, y) => { const pk = G.parkAt(x, y); return pk && G.pip(pk.poly, x, y) && G.kindAt(x, y) !== G.K.BLD; })) out.bldInPark++; }
+  // connectivity
+  const seen = new Uint8Array(N.length); for (let s = 0; s < N.length; s++) { if (seen[s] || !N[s].e.length) continue; out.roadComponents++; const st = [s]; seen[s] = 1; while (st.length) { const n = st.pop(); for (const id of N[n].e) { const e = R.edges[id], m = e.a === n ? e.b : e.a; if (!seen[m]) { seen[m] = 1; st.push(m); } } } }
+  for (const n of N) if (n.deg === 1) { let inB = false; G.bldsNear(n.x, n.y, 4, b => { if (n.x > b.x && n.x < b.x + b.w && n.y > b.y && n.y < b.y + b.h) inB = true; }); if (inB) out.deadEndsInBld++; }
+  for (const L of G.lines) for (const s of L.stops) { const st = G.stn[s.id], q = L.poly[s.pi]; if (Math.hypot(q[0] - st.x, q[1] - st.y) > 260) { out.stationsOffLine++; out.samples.length < 8 && out.samples.push(['stn', L.id, s.id, Math.round(Math.hypot(q[0] - st.x, q[1] - st.y))]); } }
+  for (const L of G.lines) if (L.t === 'tube') out.tubeOnSurface += L.surf.reduce((a, p) => a + G.polyLen(p), 0) | 0;
+  return out;
+};
 })();
