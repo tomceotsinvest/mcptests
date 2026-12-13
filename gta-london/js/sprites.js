@@ -47,7 +47,8 @@ G.person = (r, type) => { const o = { skin: SKIN[Math.floor(r() * SKIN.length)],
   if (type === 'student') { o.acc = 'pack'; } if (type === 'builder') { o.shirt = '#f0a020'; o.hat = '#f0d020'; o.acc = 'vest'; }
   if (type === 'police') { o.shirt = '#1d2a4a'; o.pants = '#1a2236'; o.hat = '#1d2a4a'; } if (type === 'shopkeeper') { o.shirt = '#7a3a3a'; } if (type === 'performer') { o.shirt = '#8a2a8a'; o.hat = '#222'; }
   if (type === 'rival') { o.shirt = '#7a1a1a'; o.pants = '#222'; o.hat = '#444'; } if (type === 'bus_driver' || type === 'taxi_driver') { o.shirt = '#d8d8d8'; } return o; };
-G.drawPerson = (c, x, y, a, o, t, moving, extra) => { c.save(); c.translate(x, y); c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(1.6, 2, 5, 4, 0, 0, 7); c.fill(); c.rotate(a); const ph = moving ? Math.sin(t * 11 + o.ph) : 0;
+G.PSC = 0.54; // people at real scale: ~0.55 m shoulders at 8 px/m
+G.drawPerson = (c, x, y, a, o, t, moving, extra) => { c.save(); c.translate(x, y); c.scale(G.PSC, G.PSC); c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(1.6, 2, 5, 4, 0, 0, 7); c.fill(); c.rotate(a); const ph = moving ? Math.sin(t * 11 + o.ph) : 0;
   c.fillStyle = o.pants; c.beginPath(); c.ellipse(ph * 3, -2, 2.8, 1.7, 0, 0, 7); c.ellipse(-ph * 3, 2, 2.8, 1.7, 0, 0, 7); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(ph * 3 + 2.2, -2, 1.1, 0, 7); c.arc(-ph * 3 + 2.2, 2, 1.1, 0, 7); c.fill();
   if (o.acc === 'pack') { c.fillStyle = '#3a4a2a'; c.fillRect(-5.8, -3, 3.4, 6); }
   c.fillStyle = o.shirt; c.beginPath(); c.ellipse(0, 0, 3.2, 5.6, 0, 0, 7); c.fill(); if (o.acc === 'vest') { c.fillStyle = '#e8e8c0'; c.fillRect(-2, -5, 1, 10); }
@@ -55,7 +56,7 @@ G.drawPerson = (c, x, y, a, o, t, moving, extra) => { c.save(); c.translate(x, y
   if (o.acc === 'case') { c.fillStyle = '#4a3020'; c.fillRect(2, 5, 4, 2.6); } if (o.acc === 'camera') { c.fillStyle = '#222'; c.fillRect(2.4, -1.2, 2.4, 2.4); }
   c.fillStyle = o.skin; c.beginPath(); c.arc(0.4, 0, 3, 0, 7); c.fill(); c.fillStyle = o.hair; c.beginPath(); c.arc(-0.2, 0, 3.1, 1.3, 5); c.fill(); if (o.hat) { c.fillStyle = o.hat; c.beginPath(); c.arc(0, 0, 3.3, 0, 7); c.fill(); c.fillStyle = sh(o.hat, 1.3); c.beginPath(); c.arc(0.2, 0, 1.6, 0, 7); c.fill(); }
   if (extra && extra.down) { }
-  c.restore(); if (extra && extra.umb) { c.save(); c.translate(x, y - 1); c.fillStyle = extra.umb; c.beginPath(); c.arc(0, 0, 8.5, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = .6; for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * .785) * 8.5, Math.sin(i * .785) * 8.5); c.stroke(); } c.restore(); } };
+  c.restore(); if (extra && extra.umb) { c.save(); c.translate(x, y - 1); c.scale(G.PSC, G.PSC); c.fillStyle = extra.umb; c.beginPath(); c.arc(0, 0, 8.5, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = .6; for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * .785) * 8.5, Math.sin(i * .785) * 8.5); c.stroke(); } c.restore(); } };
 // ---- trees
 const ts = [];
 G.treeSprite = (i, kind) => { const k = i + kind * 10; if (ts[k]) return ts[k]; const S = 4, R = 30, cv = mk(R * 2 * S + 40, R * 2 * S + 40), c = cv.getContext('2d'); c.scale(S, S); c.translate(R + 5, R + 5); const r = G.rng(i * 77 + 3); const base = kind ? ['#3d6a3c', '#2f5a35'] : ['#5a9a40', '#4a8a38', '#6aaa48', '#7ab050'][i % 4] ? [['#5a9a40', '#3f7a30'], ['#4a8a38', '#356a2c'], ['#6aaa48', '#4a8a38'], ['#7ab050', '#558a38']][i % 4] : ['#5a9a40', '#3f7a30'];

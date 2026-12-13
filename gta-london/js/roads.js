@@ -1,72 +1,84 @@
 'use strict';
-// ===== road network: OpenStreetMap-derived graph (see tools/build_map.py), graph queries, A* =====
+// ===== road network from OpenStreetMap centrelines (tools/build_world.py) =====
+// One shared centreline per road drives everything: asphalt, kerbs, pavements, markings, lanes, navigation and collision.
 (function () {
-const G = window.G, W = G.W, H = G.H;
-const CW = { A: 64, B: 52, C: 42, R: 40 }, PW = { A: 17, B: 15, C: 14, R: 14 };
-G.CW = CW; G.PW = PW;
-const NAMEBANK = 'Wardour,Berwick,Dean,Frith,Greek,Old Compton,Brewer,Poland,Lexington,Marshall,Carnaby,Beak,Kingly,Conduit,Maddox,Brook,Davies,South Molton,Duke,Wigmore,Welbeck,Harley,Wimpole,Devonshire,Portland,Mortimer,Rathbone,Charlotte,Goodge,Store,Gower,Bedford,Southampton,Drury,Long Acre,Neal,Monmouth,Shelton,Endell,Betterton,Floral,Henrietta,Garrick,Maiden,Craven,Horseferry,Marsham,Tufton,Millbank,Page,Regency,Vincent,Strutton,Rochester,Eccleston,Belgrave,Chester,Wilton,Lowndes,Pont,Cadogan,Beauchamp,Walton,Brompton,Thurloe,Exhibition,Pembroke,Warwick,Cheyne,Oakley,Flood,Tite,Lots,Westbourne,Portobello,Ladbroke,Elgin,Blenheim,Chepstow,Pembridge,Talbot,Lonsdale,Parkway,Inverness,Chalk Farm,Kentish,Arlington,Bayham,Pratt,Plender,Crowndale,Hampstead,Eversholt,Cranleigh,Chenies,Judd,Marchmont,Cartwright,Compton,Cowcross,Turnmill,Goswell,Clerkenwell,Charterhouse,Aldersgate,Moorfields,Finsbury,Curtain,Rivington,Redchurch,Brick,Commercial,Fournier,Hanbury,Fashion,Cable,Leman,Mansell,Minories,Garnet,Thrawl,Union,Great Suffolk,Southwark,Webber,Lower Marsh,Lambeth,Camberwell,Atlantic,Coldharbour,Acre,Electric,Railton,Effra,Water,Northcote,Lavender,Falcon,Latchmere,Battersea,Mile,Bow,Roman,Grove,Hackney,Victoria,Albert,Prince,Queen,Regent,Kings,Crown,Albion,Mercer,Tanner,Fletcher,Cooper,Baker,Hatton,Gresham,Ironmonger,Cornhill,Lime,Mark,Mincing,Fenchurch,Houndsditch,Bevis,Creechurch'.split(',');
-const SUF = ['Street', 'Street', 'Road', 'Lane', 'Row', 'Place', 'Way', 'Mews', 'Terrace', 'Walk'];
-const nameFor = r => NAMEBANK[Math.floor(r() * NAMEBANK.length)] + ' ' + SUF[Math.floor(r() * SUF.length)];
+const G = window.G;
+G.CW = { A: 52, B: 50, C: 46, S: 26, P: 64 }; G.PW = { A: 29, B: 24, C: 18, S: 10, P: 0 };
+const CG = 256;
 G.buildRoads = function () {
-  const rnd = G.rng(11), ways = [];
-  // --- OpenStreetMap road graph (skeletonised + smoothed offline by tools/build_map.py)
-  G.OSM.ways.forEach(w => { const pts = []; for (let i = 0; i < w.p.length; i += 2) pts.push([w.p[i], w.p[i + 1]]); if (pts.length > 1) ways.push({ pts, cls: w.c, name: w.n || nameFor(rnd), oneway: w.o, osm: 1 }); });
-  // named squares/circuses used by landmark set-pieces (positions only; roads come from OSM)
+  const O = G.OSM, ways = O.roads;
+  // --- junctions: points shared by two or more ways (OSM topology) and way ends
+  const key = (x, y) => x * 65536 + y, use = new Map();
+  ways.forEach(w => { const p = w.p, n = p.length / 2; for (let i = 0; i < n; i++) { const k = key(p[i * 2], p[i * 2 + 1]); use.set(k, (use.get(k) || 0) + (i === 0 || i === n - 1 ? 2 : 1)); } });
+  const nodes = [], nmap = new Map();
+  const node = (x, y) => { const k = key(x, y); let id = nmap.get(k); if (id === undefined) { id = nodes.length; nodes.push({ id, x, y, e: [] }); nmap.set(k, id); } return id; };
+  const edges = [];
+  ways.forEach(w => { const p = w.p, n = p.length / 2; let cur = [[p[0], p[1]]];
+    for (let i = 1; i < n; i++) { const x = p[i * 2], y = p[i * 2 + 1]; cur.push([x, y]); if (i === n - 1 || use.get(key(x, y)) >= 2) { if (cur.length >= 2) {
+          const a = node(cur[0][0], cur[0][1]), b = node(x, y); if (a !== b || cur.length > 3) { const path = new G.Path(cur); if (path.len > 2) {
+            const e = { id: edges.length, a, b, pts: cur, path, len: path.len, cls: w.c, w: w.w, pw: w.pw, lanes: w.l, oneway: !!w.o, name: G.oname(w.n), bridge: !!w.b, ring: !!w.r, bus: !!w.bus, cyc: !!w.cy, walk: w.c === 'P', car: w.c !== 'P' };
+            const A = nodes[a], B = nodes[b]; const L = Math.hypot(B.x - A.x, B.y - A.y) || 1; e.ux = (B.x - A.x) / L; e.uy = (B.y - A.y) / L;
+            edges.push(e); A.e.push(e.id); B.e.push(e.id); } } } cur = [[x, y]]; } } });
+  // --- largest drivable component; others are drawn but not used for navigation
+  const par = nodes.map((_, i) => i), fd = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+  edges.forEach(e => { if (e.car) par[fd(e.a)] = fd(e.b); }); const cnt = new Map(); edges.forEach(e => { if (e.car) { const r = fd(e.a); cnt.set(r, (cnt.get(r) || 0) + 1); } });
+  let best = -1, bc = 0; cnt.forEach((c, r) => { if (c > bc) { bc = c; best = r; } });
+  edges.forEach(e => { e.nav = e.car && fd(e.a) === best; });
+  // largest strongly-connected component of the directed car graph (one-way traps and map-edge stubs excluded from navigation)
+  { const out = nodes.map(() => []), inn = nodes.map(() => []); edges.forEach(e => { if (!e.nav) return; out[e.a].push(e.b); inn[e.b].push(e.a); if (!e.oneway) { out[e.b].push(e.a); inn[e.a].push(e.b); } });
+    const seen = new Uint8Array(nodes.length), order = [];
+    for (let r = 0; r < nodes.length; r++) { if (seen[r] || !out[r].length) continue; const st = [[r, 0]]; seen[r] = 1; while (st.length) { const top = st[st.length - 1], u = top[0]; if (top[1] < out[u].length) { const w = out[u][top[1]++]; if (!seen[w]) { seen[w] = 1; st.push([w, 0]); } } else { order.push(u); st.pop(); } } }
+    const comp = new Int32Array(nodes.length).fill(-1); let nc = 0; const size = [];
+    for (let i = order.length - 1; i >= 0; i--) { const r = order[i]; if (comp[r] >= 0) continue; let n = 0; const st = [r]; comp[r] = nc; while (st.length) { const u = st.pop(); n++; for (const w of inn[u]) if (comp[w] < 0) { comp[w] = nc; st.push(w); } } size.push(n); nc++; }
+    let bi = 0; size.forEach((n, i) => { if (n > size[bi]) bi = i; }); let cut = 0;
+    edges.forEach(e => { if (e.nav && !(comp[e.a] === bi && comp[e.b] === bi)) { e.nav = false; cut++; } }); G.navCut = cut; }
+  nodes.forEach(n => { n.deg = n.e.length; n.cdeg = n.e.filter(i => edges[i].car).length; n.r = Math.max(8, ...n.e.map(i => edges[i].car ? edges[i].w / 2 : 0)); n.hw = n.r + Math.max(...n.e.map(i => edges[i].pw)); n.sig = false; n.sigOff = 0; n.ring = n.e.some(i => edges[i].ring); });
+  // approach tangents at each end (direction pointing INTO the node)
+  edges.forEach(e => { const p = e.pts, m = p.length; const tb = Math.atan2(p[m - 1][1] - p[m - 2][1], p[m - 1][0] - p[m - 2][0]), ta = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]); e.inB = tb; e.inA = ta; });
+  G.roads = { nodes, edges, CG };
+  // --- spatial grid over edge segments
+  const eg = new Map(); G.roads.eg = eg;
+  edges.forEach(e => { const p = e.pts; for (let i = 0; i < p.length - 1; i++) { const pad = e.w / 2 + e.pw + 8; const x0 = Math.floor((Math.min(p[i][0], p[i + 1][0]) - pad) / CG), x1 = Math.floor((Math.max(p[i][0], p[i + 1][0]) + pad) / CG), y0 = Math.floor((Math.min(p[i][1], p[i + 1][1]) - pad) / CG), y1 = Math.floor((Math.max(p[i][1], p[i + 1][1]) + pad) / CG); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x * 1024 + y; let l = eg.get(k); if (!l) eg.set(k, l = []); if (l[l.length - 1] !== e.id) l.push(e.id); } } });
+  // --- traffic signals (OSM nodes) -> junction controllers; clusters of nearby junction nodes share one controller
+  const sigN = new Set();
+  for (let i = 0; i < O.sigs.length; i += 2) { const x = O.sigs[i], y = O.sigs[i + 1]; let bn = null, bd = 26 * 8; const ne = G.nearEdge(x, y, 60, e => e.car); if (!ne) continue; for (const id of [ne.e.a, ne.e.b]) { const n = nodes[id]; if (n.cdeg < 3) continue; const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; bn = n; } } if (bn) sigN.add(bn); else { (ne.e.xsig = ne.e.xsig || []).push({ s: ne.s, x: ne.x, y: ne.y }); } }
+  const ctl = []; [...sigN].sort((a, b) => b.cdeg - a.cdeg).forEach(n => { let c = ctl.find(c => Math.hypot(c.x - n.x, c.y - n.y) < 34 * 8); if (!c) { c = { x: n.x, y: n.y, off: (n.id * 7.3) % 40, nodes: [], axis: null }; ctl.push(c); } c.nodes.push(n); n.sig = true; n.ctl = c; n.sigOff = c.off; });
+  ctl.forEach(c => { // primary axis = direction of the widest road through the cluster
+    let bw = -1; c.nodes.forEach(n => n.e.forEach(i => { const e = edges[i]; if (e.car && e.w > bw) { bw = e.w; c.axis = Math.atan2(e.uy, e.ux); } })); });
+  G.roads.ctl = ctl;
+  // --- pedestrian crossings (OSM), snapped onto the carriageway
+  G.crossings = []; O.xings.forEach(([x, y, k]) => { const ne = G.nearEdge(x, y, 7 * 8, e => e.car); if (!ne || ne.d > ne.e.w / 2 + 6) return; const e = ne.e; const A = nodes[e.a], B = nodes[e.b]; if (ne.s < 6 || ne.s > e.len - 6) { /* at junction mouth: keep */ } const c = { x: ne.x, y: ne.y, e: e.id, s: ne.s, k, ang: ne.ang }; G.crossings.push(c); (e.xing = e.xing || []).push(c); });
+  // --- bus stops (OSM), on the nearside kerb
+  G.busStopsOSM = O.bstops.map(([x, y, n]) => ({ x, y, n: G.oname(n) }));
+  // --- bridges (road over water) grouped by name
+  G.bridges = []; const byName = new Map(); edges.forEach(e => { if (!e.bridge || !e.car) return; const mid = e.path.at(e.len / 2); if (!G.waterAt(mid[0], mid[1])) return; const k = e.name || ('br' + e.id); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(e); });
+  byName.forEach((es, n) => { let x = 0, y = 0, L = 0; es.forEach(e => { const m = e.path.at(e.len / 2); x += m[0] * e.len; y += m[1] * e.len; L += e.len; }); G.bridges.push({ name: n, x: x / L, y: y / L, edges: es, len: L }); });
   G.rabts = G.RABT.map(r => { const c = G.ll(r[1], r[2]); return { name: r[0], x: c[0], y: c[1], r: r[3] }; });
-  const segs = []; ways.forEach((w, wi) => { for (let i = 0; i < w.pts.length - 1; i++) { const a = w.pts[i], b = w.pts[i + 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5) continue; segs.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], way: wi, sp: [0, 1] }); } });
-  const nodes = [], nh = new Map();
-  const nodeAt = (x, y) => { const kx = Math.round(x / 8), ky = Math.round(y / 8); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const l = nh.get((kx + dx) * 4096 + ky + dy); if (l) for (const id of l) { const n = nodes[id]; if (Math.abs(n.x - x) < 6 && Math.abs(n.y - y) < 6) return id; } } const n = { id: nodes.length, x, y, e: [] }; nodes.push(n); const k = kx * 4096 + ky; let l = nh.get(k); if (!l) nh.set(k, l = []); l.push(n.id); return n.id; };
-  let edges = []; const ek = new Map();
-  segs.forEach(s => { const w = ways[s.way]; const sp = [...new Set(s.sp.map(v => Math.round(v * 1e5) / 1e5))].sort((a, b) => a - b); for (let i = 0; i < sp.length - 1; i++) { const x0 = s.ax + (s.bx - s.ax) * sp[i], y0 = s.ay + (s.by - s.ay) * sp[i], x1 = s.ax + (s.bx - s.ax) * sp[i + 1], y1 = s.ay + (s.by - s.ay) * sp[i + 1]; if (Math.hypot(x1 - x0, y1 - y0) < 4) continue; const a = nodeAt(x0, y0), b = nodeAt(x1, y1); if (a === b) continue; const key = Math.min(a, b) * 100000 + Math.max(a, b); if (ek.has(key)) { const o = edges[ek.get(key)]; if (!o.ring && w.cls < o.cls) { o.cls = w.cls; } if (w.art) { o.art = true; o.name = w.name; } continue; } ek.set(key, edges.length); edges.push({ a, b, cls: w.cls, lat: w.lat && !w.art, art: !!w.art, name: w.name, ring: w.ring, oneway: w.oneway ? 1 : 0, bridgeName: w.bridgeName, emb: w.emb }); } });
-  // --- connectivity, prune stubs
-  const prune = () => { for (let it = 0; it < 6; it++) { const deg = new Map(); edges.forEach(e => { deg.set(e.a, (deg.get(e.a) || 0) + 1); deg.set(e.b, (deg.get(e.b) || 0) + 1); }); const before = edges.length; edges = edges.filter(e => { if (e.art || e.ring) return true; const a = nodes[e.a], b = nodes[e.b], L = Math.hypot(a.x - b.x, a.y - b.y); if (L > 130) return true; return deg.get(e.a) > 1 && deg.get(e.b) > 1; }); if (edges.length === before) break; } };
-  prune();
-  const par = nodes.map((_, i) => i); const fd = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
-  edges.forEach(e => { par[fd(e.a)] = fd(e.b); }); const cnt = new Map(); edges.forEach(e => { const r = fd(e.a); cnt.set(r, (cnt.get(r) || 0) + 1); });
-  let best = -1, bc = 0; cnt.forEach((c, r) => { if (c > bc) { bc = c; best = r; } }); edges = edges.filter(e => fd(e.a) === best);
-  // --- finalise graph (re-index nodes)
-  const remap = new Map(), nn = []; const nid = i => { if (!remap.has(i)) { remap.set(i, nn.length); nn.push({ id: nn.length, x: nodes[i].x, y: nodes[i].y, e: [] }); } return remap.get(i); };
-  const E = edges.map((e, id) => { const a = nid(e.a), b = nid(e.b), A = nn[a], B = nn[b]; const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy); const o = { id, a, b, cls: e.cls, w: CW[e.cls], pw: PW[e.cls], len, ux: dx / len, uy: dy / len, art: e.art, lat: e.lat, name: e.name, ring: e.ring, oneway: e.oneway, emb: e.emb, bridge: false }; A.e.push(id); B.e.push(id); return o; });
-  // bridge flag: edge mid over water
-  E.forEach(e => { const A = nn[e.a], B = nn[e.b]; let w = 0; for (const t of [0.2, 0.5, 0.8]) { const x = A.x + (B.x - A.x) * t, y = A.y + (B.y - A.y) * t; if (G.riverDist(x, y, 100) < G.RIVER_HW + 2 || G.canalIdx.dist(x, y, 40) < G.CANAL_HW + 1 || G.waterAt(x, y)) w++; } e.bridge = w >= 1; });
-  // group bridge edges into named bridges
-  G.bridges = []; { const seen = new Set(); E.forEach(e0 => { if (!e0.bridge || seen.has(e0.id)) return; const grp = [], st = [e0]; seen.add(e0.id); while (st.length) { const e = st.pop(); grp.push(e); for (const nid of [e.a, e.b]) for (const id of nn[nid].e) { const f = E[id]; if (f.bridge && !seen.has(f.id)) { seen.add(f.id); st.push(f); } } } let sx = 0, sy = 0, L = 0, dx = 0, dy = 0; grp.forEach(e => { const A = nn[e.a], B = nn[e.b]; sx += (A.x + B.x) / 2 * e.len; sy += (A.y + B.y) / 2 * e.len; L += e.len; const sg = (e.ux * (dx || e.ux) + e.uy * (dy || e.uy)) < 0 ? -1 : 1; dx += e.ux * sg * e.len; dy += e.uy * sg * e.len; }); const l = Math.hypot(dx, dy) || 1; const name = grp.map(e => e.name).find(n => /Bridge/.test(n || '')) || grp[0].name; G.bridges.push({ name, x: sx / L, y: sy / L, nx: dx / l, ny: dy / l, cls: grp[0].cls, len: L, edges: grp.map(e => e.id) }); }); const tb = G.ll(51.5055, -0.0754); let best = null, bd = 400; G.bridges.forEach(b => { const d = Math.hypot(b.x - tb[0], b.y - tb[1]); if (d < bd) { bd = d; best = b; } }); if (best) { best.tower = true; best.name = 'Tower Bridge'; } }
-  G.roads = { nodes: nn, edges: E };
-  // signals
-  nn.forEach(n => { n.deg = n.e.length; const big = n.e.filter(i => E[i].cls !== 'C' && !E[i].ring).length; const ring = n.e.some(i => E[i].ring); n.sig = !ring && ((n.deg >= 4 && big >= 2) || (n.deg >= 3 && big >= 3) || (n.deg >= 3 && big >= 2 && n.e.some(i => E[i].cls === 'A'))); n.sigOff = rnd() * 32; n.ring = ring;
-    n.hw = Math.max(...n.e.map(i => E[i].w / 2 + E[i].pw)); });
-  // thin signals: OSM junction clusters can yield several close nodes; keep one controller per cluster and share its phase
-  { const sig = nn.filter(n => n.sig).sort((a, b) => b.deg - a.deg); const kept = []; sig.forEach(n => { const k = kept.find(m => Math.hypot(m.x - n.x, m.y - n.y) < 110); if (k) { n.sig = Math.hypot(k.x - n.x, k.y - n.y) < 60; n.sigOff = k.sigOff; } else kept.push(n); }); }
-  nn.forEach(n => { n.ang = n.e.map(i => { const e = E[i]; const s = e.a === n.id ? 1 : -1; return { id: i, ang: Math.atan2(e.uy * s, e.ux * s) }; }).sort((p, q) => p.ang - q.ang); });
-  // edge grid
-  // chains: maximal runs through degree-2 nodes (whole curved streets) for continuous markings, lanes and labels
-  { const used = new Set(), ch = []; const walk = (n0, eid) => { const pts = [[nn[n0].x, nn[n0].y]], ids = []; let n = n0, id = eid; for (;;) { used.add(id); ids.push(id); const e = E[id]; const m = e.a === n ? e.b : e.a; pts.push([nn[m].x, nn[m].y]); if (nn[m].e.length !== 2) { n = m; break; } const nx = nn[m].e.find(j => j !== id); if (nx === undefined || used.has(nx) || E[nx].cls !== e.cls) { n = m; break; } n = m; id = nx; } return { ids, pts, a: n0, b: n, cls: E[eid].cls, name: E[eid].name }; };
-    nn.forEach(n => { if (n.e.length === 2) return; n.e.forEach(id => { if (!used.has(id)) ch.push(walk(n.id, id)); }); });
-    nn.forEach(n => n.e.forEach(id => { if (!used.has(id)) ch.push(walk(n.id, id)); }));
-    ch.forEach((c, i) => { c.id = i; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; c.pts.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }); Object.assign(c, { x0, y0, x1, y1 }); c.ids.forEach(id => E[id].chain = i); });
-    G.roads.chains = ch; }
-  const eg = new Map(), CG = 200; G.roads.eg = eg; G.roads.CG = CG;
-  E.forEach(e => { const A = nn[e.a], B = nn[e.b]; const x0 = Math.floor((Math.min(A.x, B.x) - 40) / CG), x1 = Math.floor((Math.max(A.x, B.x) + 40) / CG), y0 = Math.floor((Math.min(A.y, B.y) - 40) / CG), y1 = Math.floor((Math.max(A.y, B.y) + 40) / CG); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x * 256 + y; let l = eg.get(k); if (!l) eg.set(k, l = []); l.push(e.id); } });
-  console.log('roads: nodes', nn.length, 'edges', E.length, 'bridges', G.bridges.length);
+  console.log('roads: nodes', nodes.length, 'edges', edges.length, 'signal controllers', ctl.length, 'crossings', G.crossings.length);
 };
-// nearest edge (returns {e,t,d,x,y,side})
-G.nearEdge = (x, y, max = 160, filt) => { const R = G.roads, CG = R.CG; let best = null, bd = max; const cx0 = Math.floor((x - max) / CG), cx1 = Math.floor((x + max) / CG), cy0 = Math.floor((y - max) / CG), cy1 = Math.floor((y + max) / CG); for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) { const l = R.eg.get(cx * 256 + cy); if (!l) continue; for (const id of l) { const e = R.edges[id]; if (filt && !filt(e)) continue; const A = R.nodes[e.a], B = R.nodes[e.b]; const d = G.dps(x, y, A.x, A.y, B.x, B.y); if (d < bd) { bd = d; best = { e, t: G._t, d, x: G._px, y: G._py, side: ((x - A.x) * e.uy - (y - A.y) * e.ux) > 0 ? 1 : -1 }; } } } return best; };
-G.nearNode = (x, y, max = 400) => { const R = G.roads; let b = -1, bd = max; const ne = G.nearEdge(x, y, max); if (ne) { const e = ne.e; for (const id of [e.a, e.b]) { const n = R.nodes[id]; const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; b = id; } } } return b; };
-// A* over road graph; returns node id list
-G.route = (from, to, opts = {}) => { if (from == null || to == null || from < 0 || to < 0 || !G.roads.nodes[from] || !G.roads.nodes[to]) return null;
-  const R = G.roads, N = R.nodes; if (from === to) return [from]; const tx = N[to].x, ty = N[to].y;
-  const g = new Map([[from, 0]]), prev = new Map(), open = [[0, from]], closed = new Set();
+// nearest point on any edge: {e,t (0..1),s (distance along),d,x,y,side (+1 left of a->b),ang}
+G.nearEdge = (x, y, max = 160, filt) => { const R = G.roads; let best = null, bd = max; const cx0 = Math.floor((x - max) / CG), cx1 = Math.floor((x + max) / CG), cy0 = Math.floor((y - max) / CG), cy1 = Math.floor((y + max) / CG);
+  for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) { const l = R.eg.get(cx * 1024 + cy); if (!l) continue; for (const id of l) { const e = R.edges[id]; if (filt && !filt(e)) continue; const p = e.pts; for (let i = 0; i < p.length - 1; i++) { const d = G.dps(x, y, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]); if (d < bd) { bd = d; const s = e.path.cum[i] + G._t * (e.path.cum[i + 1] - e.path.cum[i]); const dx = p[i + 1][0] - p[i][0], dy = p[i + 1][1] - p[i][1]; best = { e, s, t: s / e.len, d, x: G._px, y: G._py, ang: Math.atan2(dy, dx), side: ((x - p[i][0]) * dy - (y - p[i][1]) * dx) < 0 ? 1 : -1 }; } } } }
+  return best; };
+G.nearNode = (x, y, max = 400, filt) => { const R = G.roads; const ne = G.nearEdge(x, y, max, filt || (e => e.nav)); if (!ne) return -1; const e = ne.e; return ne.s < e.len / 2 ? e.a : e.b; };
+// A* over junctions. Returns node ids. opts.walk: pedestrians (ignore one-way, allow walk-only)
+G.route = (from, to, opts = {}) => { const R = G.roads, N = R.nodes; if (from == null || to == null || from < 0 || to < 0 || !N[from] || !N[to]) return null; if (from === to) return [from];
+  const tx = N[to].x, ty = N[to].y, walk = !!opts.walk; const g = new Map([[from, 0]]), prev = new Map(), open = [[0, from]], closed = new Set();
   const push = it => { open.push(it); let i = open.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
   const pop = () => { const t = open[0], l = open.pop(); if (open.length) { open[0] = l; let i = 0; for (;;) { let m = i; const a = 2 * i + 1, b = a + 1; if (a < open.length && open[a][0] < open[m][0]) m = a; if (b < open.length && open[b][0] < open[m][0]) m = b; if (m === i) break; [open[m], open[i]] = [open[i], open[m]]; i = m; } } return t; };
-  let it = 0;
-  while (open.length && it++ < 60000) {
-    const [, u] = pop(); if (u === to) { const path = [u]; let c = u; while (prev.has(c)) { c = prev.get(c); path.push(c); } return path.reverse(); }
+  let it = 0; const sp = walk ? 1 : 1.35;
+  while (open.length && it++ < 40000) { const [, u] = pop(); if (u === to) { const path = [u]; let c = u; while (prev.has(c)) { c = prev.get(c); path.push(c); } return path.reverse(); }
     if (closed.has(u)) continue; closed.add(u);
-    for (const id of N[u].e) { const e = R.edges[id]; if (e.oneway && e.a !== u) continue; if (opts.avoid && opts.avoid(e)) continue; const v = e.a === u ? e.b : e.a; const cost = e.len / (e.cls === 'A' ? 1.3 : e.cls === 'B' ? 1.1 : 1); const ng = g.get(u) + cost; if (ng < (g.get(v) ?? 1e12)) { g.set(v, ng); prev.set(v, u); push([ng + Math.hypot(N[v].x - tx, N[v].y - ty), v]); } }
-  }
-  return null;
-};
-G.edgeBetween = (a, b) => { const R = G.roads; for (const id of R.nodes[a].e) { const e = R.edges[id]; if ((e.a === a && e.b === b) || (e.a === b && e.b === a)) return e; } return null; };
-// traffic signal state for approach group (0 green,1 amber,2 red)
-G.sig = (n, e, t) => { const g = Math.abs(e.ux) > Math.abs(e.uy) ? 0 : 1; const c = (t + n.sigOff) % 34; if (g === 0) return c < 14 ? 0 : c < 16 ? 1 : 2; return c >= 17 && c < 31 ? 0 : c >= 31 && c < 33 ? 1 : 2; };
+    for (const id of N[u].e) { const e = R.edges[id]; if (walk ? false : (!e.nav || (e.oneway && e.a !== u))) continue; if (opts.avoid && opts.avoid(e)) continue; const v = e.a === u ? e.b : e.a; const f = walk ? 1 : e.cls === 'A' ? 1.35 : e.cls === 'B' ? 1.2 : e.cls === 'S' ? 0.6 : 1; const ng = g.get(u) + e.len / f + (walk ? 0 : 40); if (ng < (g.get(v) ?? 1e18)) { g.set(v, ng); prev.set(v, u); push([ng + Math.hypot(N[v].x - tx, N[v].y - ty) / sp, v]); } } }
+  return null; };
+G.edgeBetween = (a, b, walk) => { const R = G.roads; let best = null; for (const id of R.nodes[a].e) { const e = R.edges[id]; if (!walk && (!e.nav || (e.oneway && e.a !== a))) continue; if ((e.a === a && e.b === b) || (e.a === b && e.b === a)) if (!best || e.len < best.len) best = e; } return best; };
+// signal for an approach into node n along edge e at time t: 0 green, 1 amber, 2 red. Phase groups by approach angle vs controller axis.
+G.sig = (n, e, t) => { const c = n.ctl; if (!c) return 0; const ang = e.b === n.id ? e.inB : e.inA; const g = Math.abs(Math.cos(ang - c.axis)) > 0.6 ? 0 : 1; const cy = (t + c.off) % 44; if (g === 0) return cy < 17 ? 0 : cy < 20 ? 1 : 2; return cy >= 22 && cy < 39 ? 0 : cy >= 39 && cy < 42 ? 1 : 2; };
+// lane position. s: distance along edge from a; dir +1 a->b, -1 b->a; lane 0 = nearside (UK: drive on the left)
+G.laneOff = (e, lane = 0) => { const n = e.oneway ? Math.max(1, e.lanes) : Math.max(2, e.lanes), lw = e.w / n; const per = e.oneway ? n : Math.max(1, Math.floor(n / 2)); lane = Math.max(0, Math.min(lane, per - 1)); return e.w / 2 - lw * (lane + 0.5); };
+G.lanesDir = e => e.oneway ? Math.max(1, e.lanes) : Math.max(1, Math.floor(Math.max(2, e.lanes) / 2));
+// s = distance travelled from the start node in the direction of travel
+G.lanePosS = (e, s, dir, lane = 0) => { const lo = G.laneOff(e, lane); if (dir > 0) { const p = e.path.at(s, -lo); return [p[0], p[1], p[2]]; } const p = e.path.at(e.len - s, lo); return [p[0], p[1], p[2] + Math.PI]; };
+// compatibility: t fraction along edge
+G.lanePos = (e, t, dir = 1, lane = 0) => G.lanePosS(e, G.clamp(t, 0, 1) * e.len, dir, lane);
 })();
