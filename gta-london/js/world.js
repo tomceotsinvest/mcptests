@@ -74,6 +74,8 @@ G.buildWorld = function () {
   G.dynBlds = blds.filter(b => b.dyn); G.dynLms = G.lms.filter(l => l.dyn && (!l.b || ['eye', 'column', 'clock', 'towerbridge'].includes(l.dyn)));
   // ---------- stations: real entrances (OSM subway entrances / station buildings)
   G.stationList = Object.values(G.stn); const ents = G.OSM.entr.map(([x, y, n]) => ({ x, y, n: G.oname(n) }));
+  // entrance nodes that land in the carriageway (our road widths are estimates) are moved to the nearest pavement
+  const footK = k => k === K.PAVE || k === K.PLAZA || k === K.PLOT; ents.forEach(e => { if (footK(G.kindAt(e.x, e.y))) return; for (let r = 8; r <= 160; r += 8) { let best = null; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; if (footK(G.kindAt(x, y)) && footK(G.kindAt(x + Math.cos(a) * 16, y + Math.sin(a) * 16)) && !G.solidPt(x, y)) { best = [x + Math.cos(a) * 16, y + Math.sin(a) * 16]; break; } } if (best) { e.x = best[0]; e.y = best[1]; return; } } });
   G.stationList.forEach(s => { s.ents = ents.filter(e => Math.hypot(e.x - s.x, e.y - s.y) < 1040).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 4);
     let sb = null, bd = 1e18; G.bldsNear(s.x, s.y, 1400, b => { if (b.over || !b.poly || (b.lm && b.lm !== 'stpan')) return; if (b.okind !== 'station' && !/station|terminal/i.test(b.oname)) return; const d = Math.hypot(b.cx - s.x, b.cy - s.y) - Math.sqrt(b.area) * 0.3; if (d < bd) { bd = d; sb = b; } });
     s.big = !!s.nr; let door = null, b = null;
