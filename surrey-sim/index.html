@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>New Guildford Line: Cobham to Surbiton</title>
+<link rel="stylesheet" href="src/style.css" />
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="hud-tl"><div class="lbl">STOPPING SERVICE TO LONDON WATERLOO</div><div id="h-next" class="big">—</div><div id="h-dist" class="mid">—</div>
+    <div id="h-prog"><div id="h-bar"></div><div id="h-ticks"></div></div></div>
+  <div id="hud-tr"><div class="row"><span class="lbl">TIME</span><span id="h-clock">—</span></div><div class="row"><span class="lbl">TIMETABLE</span><span id="h-sched">—</span></div><div class="row"><span class="lbl"></span><span id="h-late" class="mid"></span></div>
+    <div class="row"><span class="lbl">ON BOARD</span><span id="h-pax">—</span></div><div class="row"><span class="lbl">COMFORT</span><span id="h-comfort">—</span></div><div class="row"><span class="lbl">SCORE</span><span id="h-score">—</span></div></div>
+  <div id="hud-bl"><div class="spd"><div id="h-speed">0</div><div><div class="lbl">MPH</div><div class="lim"><span id="h-limit">70</span></div></div></div>
+    <div class="lbl" style="margin-top:6px">NEXT LIMIT <span id="h-nextlim" style="color:#e9ece8">—</span></div>
+    <div class="ctl"><span class="lbl">POWER</span><div id="h-power" class="notches p"></div></div><div class="ctl"><span class="lbl">BRAKE</span><div id="h-brake" class="notches b"></div></div>
+    <div id="h-aws">AWS</div></div>
+  <div id="h-msg"></div>
+  <div id="h-keys">W/S power · Q/E brake · SPACE emergency · Z AWS ack · H horn · X set back · 1 cab 2 saloon 3 outside 4 lineside · TAB HUD · M mute</div>
+</div>
+<div id="loading"><div><div class="ttl">New Guildford Line</div><div id="load-msg">Loading…</div></div></div>
+<div id="start" class="panel hidden"><h1>Cobham &amp; Stoke d'Abernon → Surbiton</h1>
+  <p>You're driving a 4-car Class 455-style unit on the stopping service towards London Waterloo, calling at <b>Oxshott</b>, <b>Claygate</b>, <b>Hinchley Wood</b> and <b>Surbiton</b>. The route is about 11.1 km and is built from real map and elevation data.</p>
+  <ul><li><b>W/S</b> moves the power controller (OFF, 1 to 4). <b>Q/E</b> releases or applies the brake (steps 1 to 3). <b>Space</b> is the emergency brake.</li>
+  <li>Stop with the cab at the white <b>4</b> car-stop board. The guard opens the doors once the whole train is in the platform. Wait for <b>two bells</b> before you take power.</li>
+  <li>Obey the lineside speed boards. Acknowledge an <b>AWS</b> warning horn with <b>Z</b> within 2.7 seconds. Sound the horn (<b>H</b>) at the whistle boards.</li></ul>
+  <button id="go">Take the train</button><div class="small">Route geometry © OpenStreetMap contributors (ODbL). Elevation: EU-DEM. Train, controls, safety systems and timetable are simplified and inspired by the real ones. They are not replicas.</div></div>
+<div id="results" class="panel hidden"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

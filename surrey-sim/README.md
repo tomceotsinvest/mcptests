@@ -1,0 +1,148 @@
+# Cobham & Stoke d'Abernon → Surbiton: Class 455 driving simulator
+
+A first-person 3D driving simulator (Three.js) for the stopping service on the New Guildford Line, run towards London Waterloo. This first section covers **Cobham & Stoke d'Abernon → Oxshott → Claygate → Hinchley Wood → Surbiton**, about 11.1 km between the first and last stop markers.
+
+The track alignment, gradients, platforms, bridges, roads, buildings, woods and land use come from real map and terrain data (see *Data sources*). It is a faithful model built from open data, not an exact replica. *Approximations* lists what is estimated or invented.
+
+## Run
+
+The project uses only static files, so any local web server works:
+
+```bash
+cd mcptests/surrey-sim && python3 -m http.server 8123
+```
+
+Then open http://127.0.0.1:8123 and click **Start service**. Three.js r170 is vendored in `vendor/three` (MIT licence), so the game needs no build step and no network access. The route takes about 4–5 s to build when the page loads.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W / ↑ | Power notch up (0–4) |
+| S / ↓ | Power notch down |
+| E / → | Brake step up (1, 2, 3, then emergency) |
+| Q / ← | Brake step down (release) |
+| Space | Emergency brake |
+| Z | Acknowledge the AWS warning horn (within about 2.7 s) |
+| H | Horn (Shift+H for the low tone) |
+| X (hold) | Set back slowly, if you overrun a stop marker |
+| 1 / 2 / 3 / 4 | Cab view, saloon view, outside (drag to orbit, wheel to zoom), lineside camera |
+| Mouse drag | Look around in the cab and saloon views |
+| Tab | Show or hide the HUD |
+| M | Mute |
+| R | Restart once the run is over |
+
+## How a stop works
+
+1. Stop with the cab at the **4-car stop board**. The HUD shows the distance to the stop marker. Keep a brake step applied.
+2. Once the whole train is in the platform and stopped, the guard opens the doors on the platform side. Passengers alight and board.
+3. When boarding is done and departure time is near, the guard closes the doors. Two bells mean "right away". Taking power before the bell counts as a wrong start, and the emergency brake is applied.
+4. Release the brake, take power and keep to the speed limit. The current limit shows on the speedometer and in the HUD, and the next lower limit is shown ahead of time.
+
+### Safety systems (simplified)
+
+- **AWS:** a bell sounds at each green signal's magnet. A horn sounds 600 m before each drop in the speed limit. If you don't press **Z** in time, the emergency brake applies.
+- **Overspeed:** going more than 8 mph over the limit, or more than 3 mph over for 6 s, applies the emergency brake and costs safety points.
+
+## Scoring
+
+At Surbiton you get a score card, and **R** restarts the run:
+
+- **Stopping accuracy:** distance from each stop marker.
+- **Punctuality:** arrival against the estimated timetable. Being within 15 s either way costs nothing, and points drop off beyond that, early or late.
+- **Comfort:** harsh acceleration or braking, taking curves too fast, a jolting stop and emergency brake applications all cost points.
+- **Safety:** overspeed interventions, emergency brakes, missed AWS acknowledgements and wrong starts.
+
+## What is modelled
+
+- **Track:** the up New Guildford Line taken from OpenStreetMap, from Cobham to the junction with the South Western Main Line near Surbiton, then the main line into Surbiton. The other OSM tracks in the area (the down line, the main-line tracks, sidings and crossovers) are also laid, and the conductor rail is on our line.
+- **Vertical profile:** follows the EU-DEM terrain. Embankments and cuttings are solved so that road bridges, underbridges and the dive-under at the junction clear each other. Gradients are capped at 1.35%. Earthworks are cut into the terrain.
+- **Structures:** brick and concrete overbridges, underbridges, footbridges at stations, and the Littleheath Lane level crossing. The crossing's barriers come down as the train approaches, with lights and an alarm.
+- **Stations:** platforms come from the OSM platform outlines. Each has a canopy (the long Surbiton canopy included), shelters, lamps, running-in boards, benches and a passenger information screen.
+- **Surroundings:** about 2,700 buildings from OSM footprints. Small houses get pitched roofs. Woods, heath, hedges, tree rows, land use and roads are drawn with their approximate width.
+- **Train:** a 4-car Class 455 with sliding doors, a saloon with 2+2 seating, and passengers who board and alight. The bogies follow the track.
+
+## Approximations and invented parts
+
+- **Timetable:** estimated, not real. The service leaves Cobham at 10:42, and each leg's time comes from an idealised run plus a margin.
+- **Speed limits:** come from OSM `maxspeed` tags where they exist. The up New Guildford Line has no tags in OSM, so the down line's 70 mph is used. A 30 mph limit through the junction near Surbiton, and lower limits on tight curves, were inferred from geometry. The train itself is capped at 75 mph.
+- **Signalling:** every signal shows green, and the AWS behaviour and overspeed intervention are simplified. TPWS is only a lamp on the desk.
+- **Train:** a generic interpretation of the Class 455 (livery, cab layout and controls are approximate), with a fictional power and brake controller.
+- **Buildings:** OSM gives no height for most buildings. Heights come from the building type, or are estimated from level counts.
+- **Trees:** placed procedurally inside OSM woods and gardens, not surveyed individually.
+- **Terrain:** EU-DEM has 25 m resolution, so small banks and dips are smoothed out.
+- **Section length:** the run ends at Surbiton. Surbiton to London Waterloo is not built yet.
+
+## Performance
+
+The game targets an Apple-silicon laptop (for example an M2 MacBook). Here is how it keeps the load down:
+
+- Trees are instanced with two levels of detail in 150 m chunks.
+- The sun's shadow map covers only about 150 m around the camera.
+- Static structures, lineside equipment, stations and each train car are each merged into one mesh per material.
+- Seated passengers don't cast shadows.
+
+In headless tests a typical frame was about 0.9–1.9k draw calls and 0.9–1.8M triangles. The game also lowers its rendering resolution automatically if frames take longer than about 21 ms, and raises it again when there is headroom. Adding `?pr=1` to the URL fixes the pixel ratio instead.
+
+Frame rate on a real M2 has **not** been measured: all testing here was headless (software WebGL).
+
+## Testing done
+
+- A scripted autopilot drives the whole route in a headless browser: four legs, every stop within about 4 m of the marker, ahead of time. Comfort and safety were 100, the total score was 86, and no page errors occurred. It also checks door opening and closing, the guard's bells, passenger boarding and alighting, and AWS acknowledgement.
+- Screenshots were checked from the cab, saloon, outside and lineside cameras at several points on the route.
+
+## Data sources and licences
+
+- **Map data:** © OpenStreetMap contributors, available under the Open Database Licence (ODbL), https://www.openstreetmap.org/copyright. `data/route.json` is a derived database and is under the ODbL too.
+- **Terrain:** EU-DEM v1.1 (Copernicus Land Monitoring Service, © European Union), fetched through the OpenTopoData API.
+- **Three.js:** MIT licence.
+
+## Rebuilding the route data
+
+The scripts in `tools/` regenerate `data/route.json`. Run them from a working folder that has an `osm/` subfolder:
+
+```bash
+mkdir -p osm/tiles && python3 tools/fetch_osm.py osm/tiles
+```
+
+```bash
+python3 tools/osm_load.py osm/tiles osm/all.pkl
+```
+
+```bash
+python3 tools/route_extract.py && python3 tools/route_build.py && python3 tools/elev.py && python3 tools/finalize.py && python3 tools/profile.py
+```
+
+The steps are:
+
+1. `fetch_osm.py` downloads about 35 OSM map tiles along the line.
+2. `osm_load.py` parses them.
+3. `route_extract.py` routes along the up line, honouring `railway:preferred_direction`.
+4. `route_build.py` collects tracks, roads, buildings, land use and platforms in local metres.
+5. `elev.py` samples the terrain.
+6. `finalize.py` writes `route.json`.
+7. `profile.py` solves the rail height profile and the speed limits.
+
+The downloads use the public OSM and OpenTopoData APIs, so keep within their usage policies. The scripts pause between requests.
+
+## Project layout
+
+```
+index.html            HUD, start and results panels
+src/main.js           start-up, input, cameras, main loop
+src/route.js          route data, path sampling, terrain height, speed profile
+src/terrain.js        terrain mesh, earthworks, land-use texture, roads, road/rail crossings
+src/track.js          track, bridges, structures, level crossing, signals and lineside
+src/stations.js       platforms and station furniture
+src/scenery.js        buildings and trees
+src/sky.js            sky, sun, shadows
+src/train.js          Class 455 cars
+src/cab.js            driving cab and instruments
+src/sim.js            train physics, guard, AWS, timetable, scoring
+src/passengers.js     passengers
+src/audio.js          procedural sound
+src/merge.js          static-mesh merging for draw-call reduction
+data/route.json       route database (ODbL)
+tools/*.py            data pipeline
+vendor/three          Three.js r170
+```
