@@ -19,12 +19,12 @@ export class Sim {
     this.comfort = 100; this.stops = []; this.finished = false; this.events = []; this.reversing = false; this.distance = 0;
     // fictional timetable: run time from distance + dwell
     this.sched = [{ arr: SCHEDULE_START - 30, dep: SCHEDULE_START }];
-    for (let i = 1; i < STATIONS.length; i++) { const d = STATIONS[i].stop - STATIONS[i - 1].stop, arr = this.sched[i - 1].dep + Math.round(d / 8.2 + 14); this.sched.push({ arr, dep: arr + 25 }); }
+    for (let i = 1; i < STATIONS.length; i++) { const d = STATIONS[i].stop - STATIONS[i - 1].stop, arr = this.sched[i - 1].dep + Math.round(d / 10.5 + 12); this.sched.push({ arr, dep: arr + 25 }); }
   }
   emit(e) { this.events.push(e); }
   get mph() { return this.v * MPH; }
   get limitMph() { return stationAt(this.s, 0) || stationAt(this.s - TRAIN_LEN, 0) ? 20 : 30; }
-  get nextStop() { return STATIONS[this.nextIdx]; }
+  get nextStop() { return STATIONS[this.atStation ? this.stationIdx + 1 : this.nextIdx]; }
   get distToStop() { return this.nextStop ? this.nextStop.stop - this.s : 0; }
   get doorsClosed() { return this.door <= 0.001 && this.doorTarget === 0; }
   stopError() { const st = STATIONS[this.nextIdx]; return st ? this.s - st.stop : 0; }
@@ -61,8 +61,8 @@ export class Sim {
     if (this.atp && this.mph < lim - 1) this.atp = false;
     let notch = this.notch;
     if (this.atp) notch = Math.min(notch, -3);
-    const endS = STATIONS[STATIONS.length - 1].end - 2;
-    if (this.s > endS - 30 && this.v > 0) notch = Math.min(notch, this.s > endS - 8 ? -5 : -3);
+    const endS = STATIONS[STATIONS.length - 1].stop; // overrun protection past the final stop
+    if (this.s > endS + 2 && this.v > 0) notch = Math.min(notch, this.s > endS + 6 ? -5 : -3);
     if (!this.doorsClosed) notch = Math.min(notch, -2);
     // target acceleration
     let aT;

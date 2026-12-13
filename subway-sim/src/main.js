@@ -115,7 +115,7 @@ function showResults() {
   <h1 style="font-size:40px">${r.total.toFixed(0)} <span style="font-size:14px;color:#9aa3a0">/ 100</span></h1><button id="again">Restart service (R)</button>`;
   $('results').classList.remove('hidden'); $('again').onclick = restart;
 }
-function restart() { sim.reset(); pax.populate(); $('results').classList.add('hidden'); announced = {}; started = true; serviced = -1; setTimeout(() => { pax.service(0); serviced = 0; }, 100); }
+function restart() { sim.reset(); pax.populate(); $('results').classList.add('hidden'); announced = {}; started = true; serviced = -1; }
 
 // --- events from the sim → audio/announcements/passengers ---
 let announced = {}, serviced = -1;
@@ -134,7 +134,7 @@ function handleEvents() {
   }
   sim.events.length = 0;
 }
-const spoken = st => st.id === '34' ? '34th Street, Penn Station' : `${st.street}th Street`.replace('23th', '23rd').replace('28th', '28th');
+const spoken = st => !st ? 'the next station' : st.id === '34' ? '34th Street, Penn Station' : `${st.street}th Street`.replace('23th', '23rd').replace('28th', '28th');
 
 // --- main loop ---
 let started = false, last = performance.now(), envI = 0.25, frame = 0;
@@ -146,8 +146,8 @@ if (params.has('pitch')) look.pitch = +params.get('pitch');
 if (params.has('oyaw')) orbit.yaw = +params.get('oyaw');
 if (params.has('or')) orbit.r = +params.get('or');
 if (params.has('opitch')) orbit.pitch = +params.get('opitch');
-$('go').onclick = () => { $('start').classList.add('hidden'); started = true; try { audio.start(); } catch (e) { console.warn(e); } if (sim.atStation) { pax.service(0); serviced = 0; audio.say('This is a downtown 1 local. Please let passengers off the train first.'); } };
-if (params.has('auto')) { $('start').classList.add('hidden'); started = true; if (sim.atStation) { pax.service(0); serviced = 0; } }
+$('go').onclick = () => { $('start').classList.add('hidden'); started = true; try { audio.start(); } catch (e) { console.warn(e); } if (sim.atStation) { audio.say('This is a downtown 1 local. Please let passengers off the train first.'); } };
+if (params.has('auto')) { $('start').classList.add('hidden'); started = true; }
 
 const TS = +(params.get('ts') || 1);
 const fly = params.get('fly')?.split(',').map(Number);
@@ -199,10 +199,10 @@ function loop(now) {
     sim.doorHold = pax.inDoorway();
     const n = 4 * Math.ceil(TS); for (let i = 0; i < n; i++) sim.step(dt / n, { reverse: keys.KeyX });
     handleEvents();
-    if (sim.atStation && sim.door > 0.85 && serviced !== sim.stationIdx) { pax.service(sim.stationIdx); serviced = sim.stationIdx; }
   }
   train.doorOpen = sim.door;
   train.update(sim.s, 0);
+  if (started && sim.atStation && sim.door > 0.85 && serviced !== sim.stationIdx) { pax.service(sim.stationIdx); serviced = sim.stationIdx; }
   pax.update(dt, sim, sim.s);
   cab.update(dt, { notch: sim.notch, doorsClosed: sim.doorsClosed, brakeCyl: sim.brakeCyl, atp: sim.atp, canOpen: sim.canOpen(), mph: sim.mph, limitMph: sim.limitMph, nextName: sim.nextStop ? sim.nextStop.short : 'END', distToStop: Math.max(0, sim.distToStop), notchLabel: NOTCH_LABEL(sim.notch), schedule: fmtClock(sim.clock) });
   const env = updateLights(dt); env.view = view;
