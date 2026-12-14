@@ -64,7 +64,7 @@ export function buildStations(scene) {
     const pc = project(cen[0], -cen[1]);
     // area → width
     let A = 0; for (let i = 0; i < pl.poly.length; i++) { const [x1, y1] = pl.poly[i], [x2, y2] = pl.poly[(i + 1) % pl.poly.length]; A += x1 * y2 - x2 * y1; }
-    const len = pl.s1 - pl.s0, width = THREE.MathUtils.clamp(Math.abs(A / 2) / Math.max(20, len), 2.6, 9);
+    const len = pl.len0 || pl.s1 - pl.s0, width = THREE.MathUtils.clamp(Math.abs(A / 2) / Math.max(20, len), 2.6, 9);
     return { pl, line, uc: pc.u, width, s0: pl.s0, s1: pl.s1 };
   });
   for (const st of STATIONS) {
@@ -161,9 +161,9 @@ function furnish(group, st, p, S) {
     const fr = []; for (let s = p.s0 + 5; s <= p.s1 - 4; s += 2) { pathAt(s, P); const u = ueAt(s) + side * (p.width - 0.1); const a = [P.x + P.rx * u, p.y, P.z + P.rz * u], b = [a[0], p.y + 1.8, a[2]]; fr.push({ s, pts: side < 0 ? [b, a] : [a, b], uv: [0, 1] }); }
     if (fr.length > 1) { const fm = new THREE.Mesh(sweepRows(fr), fenceMat()); group.add(fm); }
   }
-  // stop board for 4-car trains on our platform; CIS screen
+  // stop board for 8-car trains on our platform; CIS screen
   if (ours) {
-    const b = stopBoard(4); place(b, st.stop + 0.5, 0.35, 1.65, false); b.rotation.y = P.yaw;
+    const b = stopBoard(8); place(b, st.stop + 0.5, 0.35, 1.65, false); b.rotation.y = P.yaw;
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.4, 8), m.grey); place(post, st.stop + 0.5, 0.35, 0.7);
     const cis = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.12), m.dark); place(cis, p.s0 + len * 0.55, Math.min(back, 2.6), 2.7);
     S.mine = p;

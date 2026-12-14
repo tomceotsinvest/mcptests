@@ -1,4 +1,4 @@
-// Route geometry: Cobham & Stoke d'Abernon → Surbiton (up New Guildford Line, then the South West Main Line).
+// Route geometry: Cobham & Stoke d'Abernon → Wimbledon (up New Guildford Line, then the South West Main Line).
 // Source data: OpenStreetMap (© OpenStreetMap contributors, ODbL) + EU-DEM elevation, preprocessed by tools/*.py
 // into data/route.json. Local metres: OSM X = east, Y = north. World: x = X, z = -Y, y = height above sea level.
 import * as THREE from 'three';
@@ -23,8 +23,17 @@ export async function loadRoute(url = 'data/route.json') {
   for (let k = 1; k < N; k++) { while (YAW[k] - YAW[k - 1] > Math.PI) YAW[k] -= 2 * Math.PI; while (YAW[k] - YAW[k - 1] < -Math.PI) YAW[k] += 2 * Math.PI; }
   buildSpeedProfile();
   const SHORT = { "Cobham & Stoke d'Abernon": 'Cobham', 'Hinchley Wood': 'Hinchley Wd' };
-  for (const st of R.stationInfo) STATIONS.push({ name: st.name, short: SHORT[st.name] || st.name, s0: st.s0, s1: st.s1, stop: st.stop, side: st.side === 'L' ? -1 : 1, mid: (st.s0 + st.s1) / 2 });
+  const CRS = { "Cobham & Stoke d'Abernon": 'CSD', Oxshott: 'OXS', Claygate: 'CLA', 'Hinchley Wood': 'HYW', Surbiton: 'SUR', Berrylands: 'BRS', 'New Malden': 'NEM', 'Raynes Park': 'RAY', Wimbledon: 'WIM' };
+  // 8-car trains (~164 m) need about 176 m of platform before the stop marker. Where the OSM outline of our
+  // platform is shorter, it is lengthened at the country end (assumption: these stations take 8-car 455s).
+  const NEED = 176;
+  for (const st of R.stationInfo) if (st.s1 - st.s0 < NEED) {
+    const pl = R.platforms.find(p => Math.abs(p.s0 - st.s0) < 0.5 && Math.abs(p.s1 - st.s1) < 0.5);
+    st.s0 = st.s1 - NEED; if (pl) { pl.len0 = pl.s1 - pl.s0; pl.s0 = st.s0; pl.extended = true; }
+  }
+  for (const st of R.stationInfo) STATIONS.push({ name: st.name, short: SHORT[st.name] || st.name, code: CRS[st.name] || st.name.slice(0, 3).toUpperCase(), s0: st.s0, s1: st.s1, stop: st.stop, side: st.side === 'L' ? -1 : 1, mid: (st.s0 + st.s1) / 2 });
   buildSpatial();
+  clipBuildingsToTracks();
   prepTerrain();
   buildDistField();
   return R;
@@ -130,6 +139,38 @@ function nearestTrackOurs(x, z) {
     if (d <= Math.abs(res.u) + 1e-6) { const cr = dx * (z - PZ[k2]) - dz * (x - PX[k2]); res = { s: (k2 + t) * STEP, u: cr > 0 ? d : -d }; }
   }
   return res;
+}
+
+// Some OSM footprints span the railway (e.g. "Surbiton Station" is one outline covering the booking hall, the
+// subway under the tracks and the far-side entrance). Cut the track corridor out of any footprint that contains
+// track, keeping the parts either side, so trains never run through a wall.
+function clipBuildingsToTracks() {
+  const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const clip = (poly, keep) => { // Sutherland–Hodgman against one half-plane in (s,u)
+    const out = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], ka = keep(a), kb = keep(b);
+      if (ka) out.push(a); if (ka !== kb) { const fa = ka ? keep.f(a) : keep.f(a), fb = keep.f(b), t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
+    return out; };
+  const area = q => { let A = 0; for (let i = 0; i < q.length; i++) { const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % q.length]; A += x1 * y2 - x2 * y1; } return Math.abs(A / 2); };
+  const out = [], P = {}; let cut = 0;
+  for (const b of R.buildings) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [x, y] of b.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const near = [];
+    for (let cx = Math.floor((x0 - 40) / CELL); cx <= Math.floor((x1 + 40) / CELL); cx++) for (let cz = Math.floor((-y1 - 40) / CELL); cz <= Math.floor((-y0 + 40) / CELL); cz++) { const a = grid.get(`${cx},${cz}`); if (a) for (const q of a) if (!q.bridge) near.push(q); }
+    if (!near.some(q => inPoly(q.x, -q.z, b.p))) { out.push(b); continue; }
+    const su = b.p.map(([x, y]) => { const r = project(x, -y); return [r.s, r.u]; });
+    const sMin = Math.min(...su.map(v => v[0])) - 3, sMax = Math.max(...su.map(v => v[0])) + 3;
+    let uMin = Infinity, uMax = -Infinity;
+    for (const q of near) { const r = project(q.x, q.z); if (r.s >= sMin && r.s <= sMax) { uMin = Math.min(uMin, r.u); uMax = Math.max(uMax, r.u); } }
+    if (!isFinite(uMin)) { out.push(b); continue; }
+    const lo = uMin - 3.3, hi = uMax + 3.3; cut++;
+    const below = Object.assign(v => v[1] <= lo, { f: v => lo - v[1] }), above = Object.assign(v => v[1] >= hi, { f: v => v[1] - hi });
+    for (const keep of [below, above]) {
+      const piece = clip(su, keep); if (piece.length < 3) continue;
+      const xy = piece.map(([sv, uv]) => { pathAt(sv, P); return [P.x + P.rx * uv, -(P.z + P.rz * uv)]; });
+      if (area(xy) > 25) out.push({ ...b, p: xy });
+    }
+  }
+  R.buildings = out; R.buildingsCut = cut;
 }
 
 // ---- terrain ------------------------------------------------------------------

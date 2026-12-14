@@ -47,7 +47,7 @@ export class Passengers {
     this.clear();
     const seats = []; this.train.cars.forEach((car, ci) => car.userData.seats.forEach((sp, si) => seats.push({ ci, si, sp, used: false }))); this.seats = seats;
     // on board already (from Guildford direction): destinations along the route; most ride on to London
-    for (let i = 0; i < 46; i++) { const p = this.make(rnd() < 0.62 ? 99 : 1 + (rnd() * (STATIONS.length - 1) | 0)); this.sit(p); }
+    for (let i = 0; i < 84; i++) { const p = this.make(rnd() < 0.62 ? 99 : 1 + (rnd() * (STATIONS.length - 1) | 0)); this.sit(p); }
     // waiting on each platform
     STATIONS.forEach((st, si) => {
       if (si === STATIONS.length - 1) return;

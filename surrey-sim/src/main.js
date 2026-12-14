@@ -38,8 +38,8 @@ await loadRoute();
 findCrossings();
 await tick('Painting land use…'); buildLanduseTexture();
 await tick('Shaping terrain and earthworks…'); buildTerrain(scene);
-await tick('Laying roads…'); buildRoads(scene);
-await tick('Laying track…'); trackMaterials(); buildTrack(scene);
+await tick('Laying roads…'); { const n0 = scene.children.length; buildRoads(scene); for (const o of scene.children.slice(n0)) if (o.isGroup) mergeStatic(o, [], 350); }
+await tick('Laying track…'); trackMaterials(); { const n0 = scene.children.length; buildTrack(scene); for (const o of scene.children.slice(n0)) if (o.isGroup) mergeStatic(o, [], 300); }
 // static world groups get baked into one mesh per material (draw-call budget)
 const bake = (fn) => { const n0 = scene.children.length; const r = fn(); for (const o of scene.children.slice(n0)) if (o.isGroup) mergeStatic(o); return r; };
 bake(() => buildRailBridges(scene));
@@ -103,7 +103,7 @@ addEventListener('wheel', e => { if (view === 'ext') orbit.r = THREE.MathUtils.c
 // ---- HUD ----
 let toastT = 0; function toast(m) { $('h-msg').textContent = m; $('h-msg').classList.add('show'); toastT = 4; }
 const S0 = STATIONS[0].stop, total = STATIONS.at(-1).stop - S0;
-$('h-ticks').innerHTML = STATIONS.map(s => `<span style="left:${(s.stop - S0) / total * 100}%"><i>${s.short}</i></span>`).join('');
+$('h-ticks').innerHTML = STATIONS.map(s => `<span style="left:${(s.stop - S0) / total * 100}%"><i title="${s.name}">${s.code}</i></span>`).join('');
 $('h-power').innerHTML = [0, 1, 2, 3, 4].map(n => `<b data-n="${n}">${n ? n : 'OFF'}</b>`).join('');
 $('h-brake').innerHTML = [0, 1, 2, 3, 4].map(n => `<b data-n="${n}" class="${n === 4 ? 'e' : ''}">${n === 0 ? 'REL' : n === 4 ? 'EMER' : n}</b>`).join('');
 const pEls = [...document.querySelectorAll('#h-power b')], bEls = [...document.querySelectorAll('#h-brake b')];
@@ -114,7 +114,7 @@ function hud() {
   const nl = sim.nextLimitChange(); $('h-nextlim').textContent = nl ? `${nl.mph} in ${nl.d >= 1000 ? (nl.d / 1000).toFixed(1) + ' km' : Math.round(nl.d / 10) * 10 + ' m'}` : '—';
   $('h-next').textContent = sim.finished ? 'Session complete' : sim.atStation ? STATIONS[sim.stationIdx].name : nx ? nx.name : '—';
   const d = Math.max(0, STATIONS.at(-1).stop - sim.s);
-  $('h-dist').textContent = sim.atStation ? (sim.stationIdx === STATIONS.length - 1 ? 'End of session: Surbiton' : GUARD[sim.guard] + (pax.busy() ? '…' : '')) : `${Math.max(0, sim.distToStop).toFixed(0)} m to stop marker · ${(d / 1000).toFixed(2)} km to go`;
+  $('h-dist').textContent = sim.atStation ? (sim.stationIdx === STATIONS.length - 1 ? `End of session: ${STATIONS.at(-1).name}` : GUARD[sim.guard] + (pax.busy() ? '…' : '')) : `${Math.max(0, sim.distToStop).toFixed(0)} m to stop marker · ${(d / 1000).toFixed(2)} km to go`;
   $('h-bar').style.width = `${THREE.MathUtils.clamp((sim.s - S0) / total, 0, 1) * 100}%`;
   $('h-clock').textContent = fmtClock(sim.clock);
   const tgt = sim.atStation ? sim.sched[sim.stationIdx].dep : sim.sched[sim.nextIdx]?.arr;
@@ -130,7 +130,7 @@ function hud() {
 }
 function showResults() {
   const r = sim.results();
-  $('results').innerHTML = `<h1>Session complete</h1><p>Cobham &amp; Stoke d'Abernon → Surbiton · ${(sim.distance / 1000).toFixed(2)} km · ${fmtClock(sim.clock - sim.sched[0].dep).slice(3)} running time</p>
+  $('results').innerHTML = `<h1>Session complete</h1><p>Cobham &amp; Stoke d'Abernon → ${STATIONS.at(-1).name} · ${(sim.distance / 1000).toFixed(2)} km · ${fmtClock(sim.clock - sim.sched[0].dep).slice(3)} running time</p>
   <table><tr><th>Stop</th><th>From marker</th><th>Arrival vs timetable</th><th>Accuracy</th></tr>${sim.stops.map(s => `<tr><td>${s.name}</td><td>${s.err >= 0 ? '+' : ''}${s.err.toFixed(1)} m</td><td>${s.arrDelta >= 0 ? '+' : ''}${s.arrDelta.toFixed(0)} s</td><td>${s.acc.toFixed(0)}</td></tr>`).join('')}</table>
   <p>Stopping <b>${r.acc.toFixed(0)}</b> · Punctuality <b>${r.punct.toFixed(0)}</b> · Comfort <b>${r.comfort.toFixed(0)}</b> · Safety <b>${r.safety.toFixed(0)}</b> (${sim.interventions} overspeed, ${sim.awsMissed} AWS, ${sim.wrongStarts} early starts)</p>
   <h1 style="font-size:40px">${r.total.toFixed(0)} <span style="font-size:14px;color:#9aa3a0">/ 100</span></h1><button id="again">Drive again (R)</button>`;
@@ -153,7 +153,7 @@ function handleEvents() {
     if (e.t === 'awsBell') audio.awsBell();
     if (e.t === 'awsHorn') { audio.awsHorn(true); toast('AWS warning: speed reduction ahead. Press Z to acknowledge'); }
     if (e.t === 'awsAck') audio.awsHorn(false);
-    if (e.t === 'arrive') { const st = STATIONS[e.idx]; toast(`${st.name}: ${sim.stopError() >= 0 ? '+' : ''}${sim.stopError().toFixed(1)} m from the 4-car marker`); setTimeout(() => audio.say(e.idx === STATIONS.length - 1 ? `This is Surbiton. This train is for London Waterloo.` : `This is ${spoken(st)}.`), 1500); }
+    if (e.t === 'arrive') { const st = STATIONS[e.idx]; toast(`${st.name}: ${sim.stopError() >= 0 ? '+' : ''}${sim.stopError().toFixed(1)} m from the 8-car marker`); setTimeout(() => audio.say(e.idx === STATIONS.length - 1 ? `This is ${spoken(st)}. This train terminates here.` : `This is ${spoken(st)}.`), 1500); }
     if (e.t === 'depart') { const nx = STATIONS[e.idx + 1]; setTimeout(() => audio.say(`The next station is ${spoken(nx)}.`), 6000); }
     if (e.t === 'eb') { audio.awsHorn(false); toast(e.reason === 'overspeed' ? 'Overspeed: brake demand' : e.reason === 'aws' ? 'AWS not acknowledged: brake demand. Release with Q once stopped' : e.reason === 'guard' ? 'Emergency brake: no right away from the guard' : 'Emergency brake applied'); }
     if (e.t === 'jolt') toast('Harsh stop: ease off the brake as the train comes to a stand');

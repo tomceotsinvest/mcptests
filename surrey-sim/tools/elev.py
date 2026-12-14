@@ -17,6 +17,16 @@ cl=[(k, pts[k]) for k in range(0,len(pts),5)]
 print('grid',nx,ny,'need',len(need),'centre',len(cl)); sys.stdout.flush()
 qs=[('g',ij,(x0+ij[0]*G, y0+ij[1]*G)) for ij in need]+[('c',k,p) for k,p in cl]
 res={}
+# reuse samples from an earlier run when the grid origin is unchanged (centre-line keys are path indices: valid while the path prefix is identical)
+import os
+if os.path.exists('osm/elev.pkl'):
+    old=pickle.load(open('osm/elev.pkl','rb'))
+    if (old['x0'],old['y0'],old['G'])==(x0,y0,G):
+        for (kind,key),v in old['res'].items():
+            if kind=='g' and key[0]<nx and key[1]<ny: res[(kind,key)]=v
+            if kind=='c' and key<int(os.environ.get('KEEP_C','0')): res[(kind,key)]=v
+qs=[q for q in qs if (q[0],q[1]) not in res]
+print('to fetch',len(qs)); sys.stdout.flush()
 for b in range(0,len(qs),100):
     batch=qs[b:b+100]
     loc='|'.join(f"{LAT0+p[1]/KY:.6f},{LON0+p[0]/KX:.6f}" for _,_,p in batch)

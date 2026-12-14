@@ -24,10 +24,10 @@ def mph(t):
     v=t.get('maxspeed','');
     try: return int(v.split()[0])
     except: return None
-spd=[];brg=[]
+spd=[];brg=[];tun=[]
 for k in range(N):
     w=way_at(k*5); t=ways[w][1] if w else {}
-    spd.append(mph(t)); brg.append(t.get('bridge')=='yes')
+    spd.append(mph(t)); brg.append(t.get('bridge')=='yes'); tun.append(t.get('tunnel') in ('yes','building_passage') or t.get('covered')=='yes')
 # fill missing speeds with nearest known
 last=None
 for k in range(N):
@@ -46,6 +46,7 @@ def ranges(arr):
     return r
 out['speed']=[[a,b+5,v] for a,b,v in ranges(spd)]
 out['railBridges']=[[a-2,b+7] for a,b,v in ranges(brg) if v]
+out['railTunnels']=[[a,b+5] for a,b,v in ranges(tun) if v]
 # --- elevation grid
 G,x0,y0,nx,ny=E['G'],E['x0'],E['y0'],E['nx'],E['ny']
 grid=[-9999]*(nx*ny)
@@ -113,7 +114,7 @@ for r in out['roads']:
             t=seg_x(pts[k],pts[k+1],a,b)
             if t is not None:
                 s=(k+t)*5; ang=math.degrees(math.atan2(b[1]-a[1],b[0]-a[0])-math.atan2(pts[k+1][1]-pts[k][1],pts[k+1][0]-pts[k][0]))
-                kind='over' if (r['bridge'] or r['layer']>0) else 'under' if any(a0<=s<=b0 for a0,b0 in out['railBridges']) or r['tunnel'] or r['layer']<0 else 'level'
+                kind='over' if (r['bridge'] or r['layer']>0 or any(a0<=s<=b0 for a0,b0 in out['railTunnels'])) else 'under' if any(a0<=s<=b0 for a0,b0 in out['railBridges']) or r['tunnel'] or r['layer']<0 else 'level'
                 cross.append({'s':round(s,1),'h':r['h'],'name':r['name'],'kind':kind,'ang':round(ang%180,1)})
 cross.sort(key=lambda c:c['s'])
 out['crossings']=cross

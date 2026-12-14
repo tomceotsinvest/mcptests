@@ -19,7 +19,8 @@ export function findCrossings() {
         const f = Math.abs(prev.u) / (Math.abs(prev.u) + Math.abs(p.u)), s = prev.s + (p.s - prev.s) * f;
         const cx = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, cz = pts[i - 1].z + (pts[i].z - pts[i - 1].z) * f;
         const underBridge = R.railBridges.some(([a, b]) => s > a - 4 && s < b + 4);
-        const kind = (r.bridge || r.layer > 0) ? 'over' : (underBridge || r.tunnel || r.layer < 0) ? 'under' : 'level';
+        const inTunnel = (R.railTunnels || []).some(([a, b]) => s > a - 4 && s < b + 4); // e.g. under Wimbledon station's road deck
+        const kind = (r.bridge || r.layer > 0 || inTunnel) ? 'over' : (underBridge || r.tunnel || r.layer < 0) ? 'under' : 'level';
         CROSSINGS.push({ ri, road: r, s, cx, cz, seg: i - 1, f, kind, foot: ['footway', 'path', 'cycleway', 'steps', 'bridleway'].includes(r.h) });
       }
       prev = p;

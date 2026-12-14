@@ -1,4 +1,4 @@
-// Class 455/8-inspired 4-car suburban EMU (DTSO + MSO + TSO + DTSO). Generic livery, no operator branding.
+// Class 455/8-style suburban EMU (DTSO + MSO + TSO + DTSO), run as two coupled 4-car units, in South Western Railway livery.
 // Dimensions approximate: 19.92 m cars, 2.82 m wide, 3.79 m high, bogie centres 14.17 m, 2 pairs of doors per side.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -6,8 +6,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { pathAt } from './route.js';
 import { makeCanvas, tex, rnd, rr } from './textures.js';
 
-export const CAR = { L: 19.92, W: 2.82, H: 3.79, floor: 1.15, gap: 0.5, bogie: 14.17, doors: [-4.95, 4.95], doorW: 1.32, doorTop: 3.05, n: 4 };
-export const TRAIN_LEN = CAR.n * CAR.L + (CAR.n - 1) * CAR.gap;
+export const CAR = { L: 19.92, W: 2.82, H: 3.79, floor: 1.15, gap: 0.5, bogie: 14.17, doors: [-4.95, 4.95], doorW: 1.32, doorTop: 3.05, n: 8 };
+// two 4-car units coupled cab-to-cab: the gap between car 4 and car 5 is the two couplers
+export const CAR_TYPES = ['dmF', 'mso', 'tso', 'dmR', 'dmF', 'mso', 'tso', 'dmR'];
+export const CAR_OFF = CAR_TYPES.map((t, i) => i * (CAR.L + CAR.gap) + (i >= 4 ? 0.65 : 0)); // distance from the front of the train to the front of each car
+export const TRAIN_LEN = CAR_OFF[CAR.n - 1] + CAR.L;
 const L2 = CAR.L / 2, HW = CAR.W / 2;
 // right half of the body cross-section from the solebar up over the roof to the centre line (x, y above rail)
 const HALF = [[1.30, 0.98], [1.37, 1.18], [1.405, 1.45], [HW, 1.8], [HW, 2.5], [HW, 2.96], [1.36, 3.24], [1.22, 3.47], [0.98, 3.64], [0.66, 3.74], [0.3, 3.785], [0, 3.79]];
@@ -25,44 +28,63 @@ function sweepZ(profile, z0, z1, uvU = null) {
 }
 
 // ---- livery texture: canvas x = metres along the car (100 px/m), y = height above rail (y=0 at top = 4 m) -----
-const PXM = 100, TH = 400;
+// South Western Railway suburban livery: red body, individual windows with black surrounds, grey roof,
+// yellow doors, blue wrap-round at the cab ends.
+export const SWR = { red: '#d3263a', blue: '#1f4b9c', yellow: '#f5c400', black: '#15171b', grey: '#a9adb0' };
+const PXM = 100, TH = 400, _livery = {};
 function liveryCanvas(type, interior = false) {
-  const c = makeCanvas(2048, TH * 2), g = c.getContext('2d'); // top half: right side, bottom half: left side
+  const key = type + (interior ? 'i' : ''); if (_livery[key]) return _livery[key];
+  const c = makeCanvas(2048, TH * 2), g = c.getContext('2d'); // top half: right side (+x), bottom half: left side
   for (const side of [0, 1]) {
     const oy = side * TH, Y = y => oy + (4 - y) * PXM, X = z => (z + L2) * PXM;
-    if (interior) { g.fillStyle = '#d9d6cc'; g.fillRect(0, oy, 2048, TH); g.fillStyle = '#8c8f94'; g.fillRect(0, Y(1.62), 2048, (1.62 - 1.15) * PXM); }
+    // text drawn so it reads correctly from outside (the right-hand side runs mirrored in the canvas)
+    const text = (str, z, y, px, col) => { g.save(); g.fillStyle = col; g.font = `600 ${px}px Helvetica, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(X(z), Y(y)); if (side === 0) g.scale(-1, 1); g.fillText(str, 0, 0); g.restore(); };
+    if (interior) { g.fillStyle = '#dcdad3'; g.fillRect(0, oy, 2048, TH); g.fillStyle = '#6f747b'; g.fillRect(0, Y(1.62), 2048, (1.62 - 1.15) * PXM); }
     else {
-      g.fillStyle = '#eef0ee'; g.fillRect(0, oy, 2048, TH);
-      g.fillStyle = '#20242a'; g.fillRect(0, Y(2.86), 2048, (2.86 - 1.9) * PXM);                 // black window band
-      g.fillStyle = '#c4122f'; g.fillRect(0, Y(1.62), 2048, 0.1 * PXM);                           // red stripe
-      g.fillStyle = '#1d3f8f'; g.fillRect(0, Y(1.36), 2048, (1.36 - 0.98) * PXM);                 // blue lower band
-      g.fillStyle = 'rgba(0,0,0,0.08)'; for (let i = 0; i < 40; i++) g.fillRect(rnd() * 2048, Y(1.3), rr(20, 140), rr(2, 30)); // road dirt
+      g.fillStyle = SWR.red; g.fillRect(0, oy, 2048, TH);
+      g.fillStyle = SWR.grey; g.fillRect(0, oy, 2048, (4 - 3.0) * PXM);                         // cantrail / roof edge
+      g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, Y(1.12), 2048, 0.14 * PXM);                   // solebar shadow line
+      g.fillStyle = 'rgba(40,20,10,0.10)'; for (let i = 0; i < 40; i++) g.fillRect(rnd() * 2048, Y(1.3), rr(20, 140), rr(2, 30)); // road dirt
     }
-    // windows (cut out: alpha 0) between doors
-    const doors = CAR.doors, cabEnd = type === 'dmF' ? -L2 + 1.9 : type === 'dmR' ? null : null;
+    // windows between doors: black rounded surrounds, glass cut out (alpha 0)
+    const doors = CAR.doors;
     const bays = [[-L2 + 0.7, doors[0] - CAR.doorW / 2 - 0.35], [doors[0] + CAR.doorW / 2 + 0.35, doors[1] - CAR.doorW / 2 - 0.35], [doors[1] + CAR.doorW / 2 + 0.35, L2 - 0.7]];
     if (type === 'dmF') bays[0][0] = -L2 + 2.25;
     if (type === 'dmR') bays[2][1] = L2 - 2.25;
     for (const [a, b] of bays) {
       const n = Math.max(1, Math.round((b - a) / 1.75)), w = (b - a) / n;
-      for (let i = 0; i < n; i++) { const x0 = X(a + i * w + 0.07), x1 = X(a + (i + 1) * w - 0.07); g.clearRect(x0, Y(WIN.y1), x1 - x0, (WIN.y1 - WIN.y0) * PXM); }
+      for (let i = 0; i < n; i++) {
+        const z0 = a + i * w + 0.07, z1 = a + (i + 1) * w - 0.07;
+        if (!interior) { g.fillStyle = SWR.black; g.beginPath(); g.roundRect(X(z0 - 0.06), Y(WIN.y1 + 0.07), (z1 - z0 + 0.12) * PXM, (WIN.y1 - WIN.y0 + 0.14) * PXM, 14); g.fill(); }
+        g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.roundRect(X(z0), Y(WIN.y1), (z1 - z0) * PXM, (WIN.y1 - WIN.y0) * PXM, 10); g.fill(); g.restore();
+      }
     }
-    // cab side window + cab door (driving cars), drawn on the exterior only
+    if (!interior) {
+      // door surrounds: thin black seal and yellow reveal either side of each aperture
+      for (const d of doors) { g.fillStyle = SWR.yellow; g.fillRect(X(d - CAR.doorW / 2 - 0.09), Y(CAR.doorTop + 0.05), 0.09 * PXM, (CAR.doorTop - 1.0) * PXM); g.fillRect(X(d + CAR.doorW / 2), Y(CAR.doorTop + 0.05), 0.09 * PXM, (CAR.doorTop - 1.0) * PXM); }
+      text('South Western Railway', 0, 1.62, 15, '#ffffff');
+      const num = { dmF: '77852', mso: '62785', tso: '71690', dmR: '77851' }[type];
+      text(num, L2 - 3.0, 1.32, 17, '#f4f4f4');
+    }
+    // cab side window + cab door + blue wrap-round (driving cars)
     if (!interior && (type === 'dmF' || type === 'dmR')) {
-      const zc = type === 'dmF' ? -L2 + 1.05 : L2 - 1.05;
-      g.clearRect(X(zc - 0.42), Y(2.72), 0.84 * PXM, 0.72 * PXM);
-      g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(X(zc - 0.5), Y(3.0), PXM, 1.95 * PXM);
-      g.fillStyle = '#e8b800'; if (type === 'dmF') g.fillRect(0, oy, X(-L2 + 0.12), TH); else g.fillRect(X(L2 - 0.12), oy, 30, TH);
+      const e = type === 'dmF' ? -1 : 1, zc = e * (L2 - 1.05), Z = dz => X(e * (L2 - dz));
+      g.fillStyle = SWR.blue; g.beginPath(); g.moveTo(Z(0), Y(4)); g.lineTo(Z(1.75), Y(4)); g.lineTo(Z(1.75), Y(3.0));
+      g.bezierCurveTo(Z(1.1), Y(2.6), Z(0.5), Y(2.0), Z(0.32), Y(0.95)); g.lineTo(Z(0), Y(0.95)); g.closePath(); g.fill();
+      g.fillStyle = SWR.yellow; g.beginPath(); g.moveTo(Z(0), Y(1.85)); g.lineTo(Z(0.2), Y(1.85)); g.lineTo(Z(0.26), Y(0.95)); g.lineTo(Z(0), Y(0.95)); g.closePath(); g.fill();
+      g.fillStyle = SWR.black; g.beginPath(); g.roundRect(X(zc - 0.48), Y(2.8), 0.96 * PXM, 0.88 * PXM, 12); g.fill();
+      g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.roundRect(X(zc - 0.42), Y(2.74), 0.84 * PXM, 0.76 * PXM, 9); g.fill(); g.restore();
+      g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 3; g.strokeRect(X(zc - 0.5), Y(3.0), PXM, 1.95 * PXM);
     }
-    if (!interior) { g.fillStyle = '#20242a'; g.font = 'bold 22px Helvetica'; g.fillText(type === 'mso' ? '62' + (side ? '7' : '8') + '4' : type === 'tso' ? '71' + (side ? '6' : '7') + '9' : '77' + (side ? '8' : '7') + '1' + (type === 'dmF' ? '5' : '6'), X(L2 - 3.2), Y(1.7)); }
   }
-  const t = tex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; return t;
+  const t = tex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; return (_livery[key] = t);
 }
 
 const MAT = {};
 function mats() {
   if (MAT.under) return MAT;
-  MAT.roof = new THREE.MeshStandardMaterial({ color: 0x8f9396, roughness: 0.6, metalness: 0.3 });
+  MAT.roof = new THREE.MeshStandardMaterial({ color: 0xa3a7aa, roughness: 0.55, metalness: 0.25 });
+  MAT.roofBlue = new THREE.MeshStandardMaterial({ color: 0x1f4b9c, roughness: 0.4, metalness: 0.15 });
   MAT.under = new THREE.MeshStandardMaterial({ color: 0x24262a, roughness: 0.8, metalness: 0.3 });
   MAT.bogie = new THREE.MeshStandardMaterial({ color: 0x1e1f21, roughness: 0.7, metalness: 0.4 });
   MAT.wheel = new THREE.MeshStandardMaterial({ color: 0x5b5550, roughness: 0.45, metalness: 0.8 });
@@ -84,23 +106,27 @@ function mats() {
 }
 function seatTex() { const c = makeCanvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#23356b'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { g.fillStyle = ['#c22b3a', '#5a74b8', '#101a3a'][i % 3]; g.fillRect(rnd() * 64, rnd() * 64, 2, 1); } return tex(c); }
 function doorTex() {
-  const c = makeCanvas(128, 256), g = c.getContext('2d'); g.fillStyle = '#eef0ee'; g.fillRect(0, 0, 128, 256);
-  g.fillStyle = '#c4122f'; g.fillRect(0, 256 * (1 - (1.62 - 1.15) / 1.9), 128, 4);
-  g.fillStyle = '#1d3f8f'; g.fillRect(0, 248, 128, 8);
-  g.clearRect(16, 256 * (1 - (2.75 - 1.15) / 1.9), 96, 256 * 0.9 / 1.9);          // door window
-  g.fillStyle = '#20242a'; g.fillRect(0, 0, 4, 256); g.fillRect(124, 0, 4, 256);
-  g.fillStyle = '#f2c400'; g.fillRect(0, 0, 128, 10);                               // door edge
+  // yellow door leaf, blue line along both edges (reads as a blue centre line when closed), tall window
+  const c = makeCanvas(128, 256), g = c.getContext('2d'); g.fillStyle = SWR.yellow; g.fillRect(0, 0, 128, 256);
+  g.fillStyle = SWR.blue; g.fillRect(0, 0, 9, 256); g.fillRect(119, 0, 9, 256);
+  g.fillStyle = SWR.black; g.beginPath(); g.roundRect(22, 256 * (1 - (2.82 - 1.15) / 1.9) - 5, 84, 256 * 0.98 / 1.9 + 10, 10); g.fill();
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.roundRect(27, 256 * (1 - (2.82 - 1.15) / 1.9), 74, 256 * 0.98 / 1.9, 8); g.fill(); g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 128, 5);
   return tex(c);
 }
 
 // ---- one car --------------------------------------------------------------------------------
-function buildCar(type, idx) {
+function buildCar(type, idx, unitNo) {
   const M = mats(), car = new THREE.Group(); car.name = `car${idx}`;
   const right = HALF, left = HALF.map(([x, y]) => [-x, y]);
   // exterior skin: roof (continuous) + side skins split around door apertures
   const ext = new THREE.MeshStandardMaterial({ map: liveryCanvas(type), roughness: 0.38, metalness: 0.15, alphaTest: 0.5, side: THREE.DoubleSide, envMapIntensity: 1.2 });
   const roofProf = [...left.slice(SPLIT), ...right.slice(SPLIT, -1).reverse()]; // left cantrail → over → right cantrail
-  car.add(new THREE.Mesh(sweepZ(roofProf, -L2, L2), M.roof));
+  // roof; the cab cars have the blue dome over the cab end
+  const r0 = type === 'dmF' ? -L2 + 1.75 : -L2, r1 = type === 'dmR' ? L2 - 1.75 : L2;
+  car.add(new THREE.Mesh(sweepZ(roofProf, r0, r1), M.roof));
+  if (type === 'dmF') car.add(new THREE.Mesh(sweepZ(roofProf, -L2, r0), M.roofBlue));
+  if (type === 'dmR') car.add(new THREE.Mesh(sweepZ(roofProf, r1, L2), M.roofBlue));
   const segs = []; let z = -L2; for (const d of CAR.doors) { segs.push([z, d - CAR.doorW / 2]); z = d + CAR.doorW / 2; } segs.push([z, L2]);
   for (const side of [1, -1]) {
     const prof = HALF.slice(0, SPLIT + 1).map(([x, y]) => [x * side, y]);
@@ -171,66 +197,87 @@ function buildCar(type, idx) {
   }
   // door frames (dark seals around apertures)
   for (const side of [1, -1]) for (const d of CAR.doors) for (const k of [-1, 1]) { const fr = new THREE.Mesh(new THREE.BoxGeometry(0.06, CAR.doorTop - CAR.floor + 0.05, 0.05), M.black); fr.position.set(side * (HW + 0.005), (CAR.doorTop + CAR.floor) / 2, d + k * (CAR.doorW / 2 + 0.02)); car.add(fr); }
-  if (type === 'dmF' || type === 'dmR') buildFront(car, type === 'dmF' ? -1 : 1);
+  if (type === 'dmF' || type === 'dmR') buildFront(car, type === 'dmF' ? -1 : 1, unitNo);
   return car;
 }
 
 // windscreen / gangway-door openings in the cab end (x0, x1, y0, y1 in car coordinates)
 export const CAB_HOLES = [[-1.27, -0.4, 1.9, 3.06], [0.4, 1.27, 1.9, 3.06], [-0.26, 0.26, 2.05, 2.92]];
 
-// cab end: windscreens either side of a gangway door, yellow warning panel, lamps, coupler, destination blind
-function buildFront(car, end) {
+// small text panel on the cab front (inside the mirrored end group: scale.x = -end keeps it reading correctly)
+function frontText(str, w, h, fg, bg, glow, end, font = 600) {
+  const c = makeCanvas(512, Math.round(512 * h / w)), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = fg; g.font = `${font} ${c.height * 0.62}px Helvetica, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(str, c.width / 2, c.height * 0.54, c.width * 0.92);
+  if (glow) { g.fillStyle = 'rgba(0,0,0,0.35)'; for (let x = 0; x < c.width; x += 4) g.fillRect(x, 0, 1, c.height); for (let y = 0; y < c.height; y += 4) g.fillRect(0, y, c.width, 1); } // LED dot grid
+  const t = tex(c), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, ...(glow ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9 } : {}) }));
+  m.rotation.y = Math.PI; m.scale.x = -end; return m;
+}
+
+// cab end (SWR 455): blue upper front and roof dome, black window surrounds, black gangway surround,
+// yellow lower warning panel with red base strip, LED destination displays, lamp clusters, unit number
+function buildFront(car, end, unitNo) {
   const M = MAT, z0 = end * L2, g = new THREE.Group(); g.position.z = z0; g.scale.z = -end; car.add(g); // g local -Z = outward
   const outline = [...HALF.map(([x, y]) => [-x, y]).reverse(), ...HALF.slice(1)];
   const face = new THREE.Shape(); outline.forEach(([x, y], i) => i ? face.lineTo(x, y) : face.moveTo(x, y));
   const holes = CAB_HOLES;
   for (const [x0, x1, y0, y1] of holes) { const h = new THREE.Path(); h.moveTo(x0, y0); h.lineTo(x1, y0); h.lineTo(x1 - 0.04, y1); h.lineTo(x0 + 0.04, y1); h.closePath(); face.holes.push(h); }
-  // yellow lower panel + black window surround as separate layers (slight rake: lean the upper part back)
   const faceG = new THREE.ShapeGeometry(face, 12), p = faceG.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, -0.18 * Math.max(0, (y - 1.9) / 1.9)); }
   faceG.computeVertexNormals();
-  const yellowCan = makeCanvas(256, 256), yg = yellowCan.getContext('2d'); yg.fillStyle = '#f0c000'; yg.fillRect(0, 0, 256, 256); yg.fillStyle = '#16181b'; yg.fillRect(0, 256 * (1 - 3.05 / 4), 256, 256 * (1.05 / 4)); yg.fillStyle = '#eef0ee'; yg.fillRect(0, 0, 256, 256 * (1 - 3.35 / 4)); yg.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < 30; i++) yg.fillRect(rnd() * 256, 256 * 0.72 + rnd() * 60, rr(5, 40), rr(2, 10));
+  // face paint: canvas u = (x + HW) / W, v = y / 4
+  const S = 512, fc = makeCanvas(S, S), fg = fc.getContext('2d'), FX = x => (x + HW) / CAR.W * S, FY = y => (1 - y / 4) * S;
+  const box = (x0, x1, y0, y1, col, r = 0) => { fg.fillStyle = col; fg.beginPath(); fg.roundRect(FX(x0), FY(y1), FX(x1) - FX(x0), FY(y0) - FY(y1), r); fg.fill(); };
+  box(-2, 2, 0, 4, SWR.yellow);
+  box(-2, 2, 1.86, 4, SWR.blue);
+  box(-2, 2, 0.9, 1.06, SWR.red);
+  for (const [x0, x1, y0, y1] of holes.slice(0, 2)) box(x0 - 0.06, x1 + 0.06, y0 - 0.07, y1 + 0.06, SWR.black, 10);
+  box(-0.44, 0.44, 0.9, 3.42, '#26292e', 8);                                   // gangway surround
+  fg.fillStyle = 'rgba(0,0,0,0.10)'; for (let i = 0; i < 30; i++) fg.fillRect(rnd() * S, FY(1.5) + rnd() * 50, rr(5, 40), rr(2, 10));
   const uv = faceG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + HW) / CAR.W, p.getY(i) / 4);
-  const fm = new THREE.MeshStandardMaterial({ map: tex(yellowCan), roughness: 0.4, side: THREE.DoubleSide });
+  const fm = new THREE.MeshStandardMaterial({ map: tex(fc), roughness: 0.38, metalness: 0.1, side: THREE.BackSide }); // shape faces inward: show its outer side only (not through the cab)
   const fMesh = new THREE.Mesh(faceG, fm); fMesh.position.z = -0.01; fMesh.castShadow = true; g.add(fMesh);
-  // closing the gap between the raked face and the body sides
-  for (const [x0, x1, y0, y1] of holes) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), M.glass); gl.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.02 - 0.18 * ((y0 + y1) / 2 - 1.9) / 1.9); gl.rotation.x = -0.095; g.add(gl); }
-  // gangway door outline + handrails
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.95, 0.03), new THREE.MeshStandardMaterial({ color: 0xe0b400, roughness: 0.45 })); door.position.set(0, 2.0, -0.02); g.add(door);
-  const dw = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.7), M.glass); dw.position.set(0, 2.48, -0.045); g.add(dw);
-  // destination blind (above door) — reads LONDON WATERLOO
-  const dc = makeCanvas(512, 64), dg = dc.getContext('2d'); dg.fillStyle = '#0a0a0a'; dg.fillRect(0, 0, 512, 64); dg.fillStyle = '#ffd34d'; dg.font = 'bold 34px Helvetica'; dg.textAlign = 'center'; dg.textBaseline = 'middle'; dg.fillText('LONDON WATERLOO', 256, 34);
-  const dest = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.13), new THREE.MeshStandardMaterial({ map: tex(dc), emissive: 0xffffff, emissiveMap: tex(dc), emissiveIntensity: 0.6 })); dest.position.set(0, 3.13, -0.2); dest.rotation.y = Math.PI; dest.scale.x = -end; g.add(dest); // undo the end mirror so the text reads correctly at both ends
-  // lamps: headlight + marker lights (white) / tail lights (red)
+  for (const [x0, x1, y0, y1] of holes.slice(0, 2)) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), M.glass); gl.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.02 - 0.18 * ((y0 + y1) / 2 - 1.9) / 1.9); gl.rotation.x = -0.095; g.add(gl); }
+  // gangway door: red base strip, yellow lower half, blue upper half with a window
+  const dc = makeCanvas(128, 256), dg = dc.getContext('2d'); dg.fillStyle = SWR.blue; dg.fillRect(0, 0, 128, 256); dg.fillStyle = SWR.yellow; dg.fillRect(0, 256 * 0.55, 128, 256 * 0.45); dg.fillStyle = SWR.red; dg.fillRect(0, 256 * 0.95, 128, 256 * 0.05);
+  dg.fillStyle = '#ffffff'; dg.fillRect(54, 256 * 0.42, 20, 16);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.95, 0.03), new THREE.MeshStandardMaterial({ map: tex(dc), roughness: 0.45 })); door.position.set(0, 2.0, -0.03); g.add(door);
+  const dw = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.62), M.glass); dw.position.set(0, 2.55, -0.05); g.add(dw);
+  // LED destination displays along the top of each windscreen
+  const led = '#ffc46b';
+  const dL = frontText('Waterloo', 0.62, 0.12, led, '#060606', true, end); dL.position.set(-end * 0.84, 2.94, -0.12); /* viewer's left as you face the cab */ dL.rotation.x = 0.095; g.add(dL);
+  const dR = frontText('Via Cobham', 0.62, 0.12, led, '#060606', true, end); dR.position.set(end * 0.84, 2.94, -0.12); dR.rotation.x = 0.095; g.add(dR);
+  // unit number on the yellow panel under each windscreen
+  for (const sd of [-1, 1]) { const n = frontText(unitNo, 0.3, 0.1, '#111111', SWR.yellow, false, end, 700); n.position.set(sd * 0.68, 1.72, -0.016); g.add(n); }
+  // lamp clusters: outer headlight, inner marker / tail light, on a dark backing plate
   const lamps = { head: [], tail: [] };
   for (const sd of [-1, 1]) {
-    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 20), MAT.off); hl.rotation.x = Math.PI / 2; hl.position.set(sd * 0.9, 1.55, -0.03); g.add(hl); lamps.head.push(hl);
-    const ml = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 16), MAT.off); ml.rotation.x = Math.PI / 2; ml.position.set(sd * 0.98, 3.22, -0.22); g.add(ml); lamps.head.push(ml);
-    const tl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 16), MAT.off); tl.rotation.x = Math.PI / 2; tl.position.set(sd * 1.12, 1.55, -0.03); g.add(tl); lamps.tail.push(tl);
+    const plate = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.22, 0.04, 2, 0.05), M.black); plate.position.set(sd * 0.96, 1.42, -0.02); g.add(plate);
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 20), MAT.off); hl.rotation.x = Math.PI / 2; hl.position.set(sd * 1.07, 1.42, -0.045); g.add(hl); lamps.head.push(hl);
+    const ml = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 16), MAT.off); ml.rotation.x = Math.PI / 2; ml.position.set(sd * 0.86, 1.42, -0.045); g.add(ml); lamps.head.push(ml); lamps.tail.push(ml);
   }
-  // coupler, buffers-free Tightlock-style head, valance
+  // coupler, valance, handrails, wipers, roof horn pod
   const cp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.55), M.black); cp.position.set(0, 0.9, -0.3); g.add(cp);
-  const val = new THREE.Mesh(new THREE.BoxGeometry(CAR.W - 0.2, 0.35, 0.12), M.black); val.position.set(0, 0.88, -0.02); g.add(val);
-  for (const sd of [-1, 1]) { const hr = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 8), MAT.off); hr.position.set(sd * 0.46, 2.0, -0.06); g.add(hr); }
-  // wipers
-  for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.62, 0.02), M.black); w.position.set(sd * 0.88, 2.42, -0.06); w.rotation.z = sd * 0.5; g.add(w); }
+  const val = new THREE.Mesh(new THREE.BoxGeometry(CAR.W - 0.2, 0.35, 0.12), M.black); val.position.set(0, 0.8, -0.02); g.add(val);
+  for (const sd of [-1, 1]) { const hr = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 8), MAT.off); hr.position.set(sd * 0.4, 2.0, -0.06); g.add(hr); }
+  for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.62, 0.02), M.black); w.position.set(sd * 0.86, 2.42, -0.07); w.rotation.z = sd * 0.5; g.add(w); }
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 12), M.black); horn.position.set(0, 3.8, 0.35); g.add(horn);
   car.userData.lamps = lamps;
 }
 
 export class Train {
   constructor(scene) {
     this.group = new THREE.Group(); scene.add(this.group);
-    this.cars = ['dmF', 'mso', 'tso', 'dmR'].map((t, i) => { const c = buildCar(t, i); c.matrixAutoUpdate = false; this.group.add(c); return c; });
+    this.cars = CAR_TYPES.map((t, i) => { const c = buildCar(t, i, i < 4 ? '5852' : '5868'); c.matrixAutoUpdate = false; this.group.add(c); return c; });
     this.doorOpen = 0; this.doorSide = -1; this.wheelRot = 0; this.lastS = null;
     // lead car lamps on, tail lamps on the rear car
     for (const l of this.cars[0].userData.lamps.head) l.material = MAT.head;
-    for (const l of this.cars[3].userData.lamps.tail) l.material = MAT.tail;
+    for (const l of this.cars[CAR.n - 1].userData.lamps.tail) l.material = MAT.tail;
   }
   update(sFront) {
     const A = {}, B = {}, v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     if (this.lastS !== null) this.wheelRot += (sFront - this.lastS) / 0.42; this.lastS = sFront;
     this.cars.forEach((car, i) => {
-      const sc = sFront - L2 - i * (CAR.L + CAR.gap);
+      const sc = sFront - L2 - CAR_OFF[i];
       pathAt(sc + CAR.bogie / 2, A); pathAt(sc - CAR.bogie / 2, B);
       v1.set(A.x, A.y, A.z); v2.set(B.x, B.y, B.z);
       const mid = v1.clone().add(v2).multiplyScalar(0.5), d = v1.clone().sub(v2);

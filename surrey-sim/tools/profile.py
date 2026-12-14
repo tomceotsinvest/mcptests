@@ -4,6 +4,7 @@ pts=r['path']; N=len(pts); dem=r['demZ']
 T=r['terrain']; G,x0,y0,nx,ny=T['G'],T['x0'],T['y0'],T['nx'],T['ny']; TH=T['h']
 def H(x,y):
     i=(x-x0)/G; j=(y-y0)/G; i0=int(i); j0=int(j); fx=i-i0; fy=j-j0; acc=0; w=0
+    if i0<0 or j0<0 or i0>=nx-1 or j0>=ny-1: return None
     for a,b,wt in ((0,0,(1-fx)*(1-fy)),(0,1,fx*(1-fy)),(1,0,(1-fx)*fy),(1,1,fx*fy)):
         v=TH[(j0+a)*nx+i0+b]
         if v>-9000: acc+=v/10*wt; w+=wt
@@ -53,7 +54,12 @@ r['railZ']=[round(v,2) for v in z]
 # speed: OSM tags; untagged up NGL = 70 (down line tag); junction turnout limit inferred 30 from the down line
 spd=[]
 for a,b,v in r['speed']: pass
+osm_spd=r['speed']
 r['speed']=[[0,9360,70],[9360,9640,30],[9640,10980,85],[10980,12300,80]]
+# beyond Surbiton: OSM maxspeed tags on the up line (South West Main Line)
+for a,b,v in osm_spd:
+    if b>12300 and v: r['speed'].append([max(a,12300),b,v])
+print('speed',r['speed'])
 # ---- other track heights: graph relaxation over track nodes
 def proj(p,hint=None):
     best=(1e18,0,0)

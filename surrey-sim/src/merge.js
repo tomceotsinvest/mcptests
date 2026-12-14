@@ -1,4 +1,5 @@
-// Draw-call reduction: bake static meshes under `root` into one mesh per material.
+// Draw-call reduction: bake static meshes under `root` into one mesh per material (per map tile when `tile` > 0,
+// so that frustum culling still works for things spread along the whole route).
 // Meshes inside any object in `keep` (animated parts) are left alone, as are
 // instanced meshes, multi-material meshes and mirrored (negative-scale) meshes.
 import * as THREE from 'three';
@@ -6,7 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const ATTRS = ['position', 'normal', 'uv'];
 
-export function mergeStatic(root, keep = []) {
+export function mergeStatic(root, keep = [], tile = 0) {
+  const _c = new THREE.Vector3();
   const skip = new Set();
   for (const k of keep) k.traverse(o => skip.add(o));
   root.updateMatrixWorld(true);
@@ -18,7 +20,9 @@ export function mergeStatic(root, keep = []) {
     m.multiplyMatrices(inv, o.matrixWorld);
     const g0 = o.geometry; if (!g0.attributes.position || !g0.attributes.normal) return;
     const names = ATTRS.filter(a => g0.attributes[a]);
-    const key = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, names.join(',')].join('|');
+    let tk = '';
+    if (tile) { if (!g0.boundingSphere) g0.computeBoundingSphere(); _c.copy(g0.boundingSphere.center).applyMatrix4(m); tk = Math.floor(_c.x / tile) + ',' + Math.floor(_c.z / tile); }
+    const key = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, names.join(','), tk].join('|');
     let g = new THREE.BufferGeometry();
     for (const a of names) g.setAttribute(a, g0.attributes[a]);
     if (g0.index) g.setIndex(g0.index);

@@ -15,7 +15,8 @@ for wid,(nd,t) in ways.items():
 def nearest(lat,lon):
     p=xy(lat,lon); return min(adj, key=lambda n: math.dist(xy(*nodes[n][:2]),p))
 st={t.get('name'):(lat,lon) for i,(lat,lon,t) in nodes.items() if t.get('railway')=='station'}
-cs=xy(*st["Cobham & Stoke d'Abernon"]); ss=xy(*st['Surbiton'])
+DEST=sys.argv[1] if len(sys.argv)>1 else 'Wimbledon'
+cs=xy(*st["Cobham & Stoke d'Abernon"]); ss=xy(*st[DEST])
 srcs=[n for n in adj if math.dist(xy(*nodes[n][:2]),cs)<35]
 dist={n:0 for n in srcs}; prev={}; pq=[(0,n) for n in srcs]; heapq.heapify(pq); dst=None
 while pq:

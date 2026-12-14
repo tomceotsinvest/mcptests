@@ -1,6 +1,7 @@
 import math, os, time, urllib.request, sys
 # approximate station chain (lat, lon) used only to choose which tiles to download
-chain = [(51.3180,-0.3887),(51.3364,-0.3626),(51.3612,-0.3482),(51.3750,-0.3404),(51.3888,-0.3218),(51.3925,-0.3041)]
+chain = [(51.3180,-0.3887),(51.3364,-0.3626),(51.3612,-0.3482),(51.3750,-0.3404),(51.3888,-0.3218),(51.3925,-0.3041),
+         (51.3988,-0.2808),(51.4040,-0.2558),(51.4092,-0.2302),(51.4214,-0.2064),(51.4240,-0.1990)]
 DLAT, DLON = 0.006, 0.009
 out = sys.argv[1]; buf = float(sys.argv[2]) if len(sys.argv) > 2 else 700
 def dist_m(lat, lon, a, b):
@@ -10,9 +11,9 @@ def dist_m(lat, lon, a, b):
     return math.hypot(px-ax-t*dx, py-ay-t*dy)
 n = 0
 lat = 51.310
-while lat < 51.400:
+while lat < 51.436:
     lon = -0.398
-    while lon < -0.296:
+    while lon < -0.185:
         c = (lat+DLAT/2, lon+DLON/2)
         if min(dist_m(c[0], c[1], chain[i], chain[i+1]) for i in range(len(chain)-1)) < buf:
             fn = f"{out}/{lat:.3f}_{lon:.3f}.xml"
