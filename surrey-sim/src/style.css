@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Helv
 #h-ticks span{position:absolute;top:-3px;width:2px;height:9px;background:#e9ece8}#h-ticks span i{position:absolute;top:11px;left:-18px;font-size:9px;font-style:normal;color:#a4acb8;white-space:nowrap}
 #hud-tr{position:absolute;right:22px;top:18px;padding:10px 14px;background:rgba(10,16,30,.5);min-width:190px}
 .row{display:flex;justify-content:space-between;gap:18px;font-size:14px;line-height:1.65}
-#hud-bl{position:absolute;left:22px;bottom:22px;padding:12px 16px;background:rgba(10,16,30,.5)}
+#hud-bl{position:absolute;left:226px;bottom:22px;padding:12px 16px;background:rgba(10,16,30,.5)}
 .spd{display:flex;align-items:flex-end;gap:12px}#h-speed{font-size:50px;font-weight:300;line-height:1;min-width:64px;text-align:right}
 .lim span{display:inline-block;margin-top:4px;min-width:30px;padding:2px 5px;border:2px solid #111;background:#f6f6f0;color:#111;font-weight:700;font-size:16px;text-align:center}
 .ctl{display:flex;align-items:center;gap:8px;margin-top:7px}.ctl .lbl{width:44px}
@@ -28,3 +28,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Helv
 .panel button{margin-top:10px;font-size:15px;padding:10px 22px;background:#c8102e;color:#fff;border:0;cursor:pointer;font-weight:600}
 .panel .small{font-size:11px;color:#8890a0;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;text-align:right;border-bottom:1px solid #2a3040}td:first-child,th:first-child{text-align:left}
+
+#minimap{position:fixed;left:22px;bottom:22px;width:190px;height:190px;border-radius:50%;border:3px solid rgba(10,16,30,.75);box-shadow:0 2px 10px rgba(0,0,0,.45);cursor:zoom-in;z-index:5}
+#mapbig{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;border:3px solid rgba(10,16,30,.85);box-shadow:0 6px 30px rgba(0,0,0,.6);cursor:zoom-out;z-index:20}
+#mapbig.open{display:block}
+.trip{display:flex;gap:12px;align-items:center;margin-top:14px}.trip label{font-size:13px;color:#cfd5dc;display:flex;flex-direction:column;gap:4px;flex:1}
+.trip select{font-size:15px;padding:7px 8px;background:#1b2436;color:#fff;border:1px solid #3a4560}.trip span{color:#8890a0;margin-top:18px}
+.panel button:disabled{background:#555;cursor:not-allowed}

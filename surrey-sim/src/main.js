@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { loadRoute, STATIONS, LENGTH, pathAt, speedLimitAt, stationAt } from './route.js';
+import { loadRoute, STATIONS, LENGTH, pathAt, speedLimitAt, stationAt, R } from './route.js';
 import { findCrossings, buildLanduseTexture, buildTerrain, buildRoads, CROSSINGS, groundAt } from './terrain.js';
 import { trackMaterials, buildTrack, buildRailBridges, buildStructures, buildLevelCrossings, updateLevelCrossings, buildLineside } from './track.js';
 import { buildStations } from './stations.js';
@@ -86,6 +86,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ') sim.awsAck();
   if (e.code === 'KeyH') { audio.horn(e.shiftKey); hornAt = sim.s; }
   if (e.code === 'Digit1') setView('cab'); if (e.code === 'Digit2') setView('pax'); if (e.code === 'Digit3') setView('ext'); if (e.code === 'Digit4') setView('line');
+  if (e.code === 'KeyN') { mmBig.classList.toggle('open'); drawMinimap(); }
   if (e.code === 'Tab') { hudOn = !hudOn; $('hud').classList.toggle('hidden', !hudOn); e.preventDefault(); }
   if (e.code === 'KeyM') { muted = !muted; audio.setMuted(muted); toast(muted ? 'Sound off' : 'Sound on'); }
   if (e.code === 'KeyR' && sim.finished) restart();
@@ -102,8 +103,12 @@ addEventListener('wheel', e => { if (view === 'ext') orbit.r = THREE.MathUtils.c
 
 // ---- HUD ----
 let toastT = 0; function toast(m) { $('h-msg').textContent = m; $('h-msg').classList.add('show'); toastT = 4; }
-const S0 = STATIONS[0].stop, total = STATIONS.at(-1).stop - S0;
-$('h-ticks').innerHTML = STATIONS.map(s => `<span style="left:${(s.stop - S0) / total * 100}%"><i title="${s.name}">${s.code}</i></span>`).join('');
+let S0 = STATIONS[0].stop, total = STATIONS.at(-1).stop - S0;
+function setTicks() { // progress bar covers the chosen trip only
+  S0 = STATIONS[sim.from ?? 0].stop; total = STATIONS[sim.to].stop - S0;
+  $('h-ticks').innerHTML = STATIONS.slice(sim.from ?? 0, sim.to + 1).map(s => `<span style="left:${(s.stop - S0) / total * 100}%"><i title="${s.name}">${s.code}</i></span>`).join('');
+}
+setTicks();
 $('h-power').innerHTML = [0, 1, 2, 3, 4].map(n => `<b data-n="${n}">${n ? n : 'OFF'}</b>`).join('');
 $('h-brake').innerHTML = [0, 1, 2, 3, 4].map(n => `<b data-n="${n}" class="${n === 4 ? 'e' : ''}">${n === 0 ? 'REL' : n === 4 ? 'EMER' : n}</b>`).join('');
 const pEls = [...document.querySelectorAll('#h-power b')], bEls = [...document.querySelectorAll('#h-brake b')];
@@ -113,8 +118,8 @@ function hud() {
   $('h-speed').textContent = sim.mph.toFixed(0); $('h-limit').textContent = sim.limitMph;
   const nl = sim.nextLimitChange(); $('h-nextlim').textContent = nl ? `${nl.mph} in ${nl.d >= 1000 ? (nl.d / 1000).toFixed(1) + ' km' : Math.round(nl.d / 10) * 10 + ' m'}` : '—';
   $('h-next').textContent = sim.finished ? 'Session complete' : sim.atStation ? STATIONS[sim.stationIdx].name : nx ? nx.name : '—';
-  const d = Math.max(0, STATIONS.at(-1).stop - sim.s);
-  $('h-dist').textContent = sim.atStation ? (sim.stationIdx === STATIONS.length - 1 ? `End of session: ${STATIONS.at(-1).name}` : GUARD[sim.guard] + (pax.busy() ? '…' : '')) : `${Math.max(0, sim.distToStop).toFixed(0)} m to stop marker · ${(d / 1000).toFixed(2)} km to go`;
+  const d = Math.max(0, STATIONS[sim.to].stop - sim.s);
+  $('h-dist').textContent = sim.atStation ? (sim.stationIdx === sim.to ? `End of session: ${STATIONS[sim.to].name}` : GUARD[sim.guard] + (pax.busy() ? '…' : '')) : `${Math.max(0, sim.distToStop).toFixed(0)} m to stop marker · ${(d / 1000).toFixed(2)} km to go`;
   $('h-bar').style.width = `${THREE.MathUtils.clamp((sim.s - S0) / total, 0, 1) * 100}%`;
   $('h-clock').textContent = fmtClock(sim.clock);
   const tgt = sim.atStation ? sim.sched[sim.stationIdx].dep : sim.sched[sim.nextIdx]?.arr;
@@ -130,13 +135,13 @@ function hud() {
 }
 function showResults() {
   const r = sim.results();
-  $('results').innerHTML = `<h1>Session complete</h1><p>Cobham &amp; Stoke d'Abernon → ${STATIONS.at(-1).name} · ${(sim.distance / 1000).toFixed(2)} km · ${fmtClock(sim.clock - sim.sched[0].dep).slice(3)} running time</p>
+  $('results').innerHTML = `<h1>Session complete</h1><p>${STATIONS[sim.from].name} → ${STATIONS[sim.to].name} · ${(sim.distance / 1000).toFixed(2)} km · ${fmtClock(sim.clock - sim.sched[sim.from].dep).slice(3)} running time</p>
   <table><tr><th>Stop</th><th>From marker</th><th>Arrival vs timetable</th><th>Accuracy</th></tr>${sim.stops.map(s => `<tr><td>${s.name}</td><td>${s.err >= 0 ? '+' : ''}${s.err.toFixed(1)} m</td><td>${s.arrDelta >= 0 ? '+' : ''}${s.arrDelta.toFixed(0)} s</td><td>${s.acc.toFixed(0)}</td></tr>`).join('')}</table>
   <p>Stopping <b>${r.acc.toFixed(0)}</b> · Punctuality <b>${r.punct.toFixed(0)}</b> · Comfort <b>${r.comfort.toFixed(0)}</b> · Safety <b>${r.safety.toFixed(0)}</b> (${sim.interventions} overspeed, ${sim.awsMissed} AWS, ${sim.wrongStarts} early starts)</p>
   <h1 style="font-size:40px">${r.total.toFixed(0)} <span style="font-size:14px;color:#9aa3a0">/ 100</span></h1><button id="again">Drive again (R)</button>`;
   $('results').classList.remove('hidden'); $('again').onclick = restart;
 }
-function restart() { sim.reset(); pax.populate(); $('results').classList.add('hidden'); serviced = -1; started = true; }
+function restart() { $('results').classList.add('hidden'); started = false; showMenu(); } // back to the trip menu
 
 // ---- sim events → sound, announcements, passengers ----
 let serviced = -1, hornAt = -1e9;
@@ -153,7 +158,7 @@ function handleEvents() {
     if (e.t === 'awsBell') audio.awsBell();
     if (e.t === 'awsHorn') { audio.awsHorn(true); toast('AWS warning: speed reduction ahead. Press Z to acknowledge'); }
     if (e.t === 'awsAck') audio.awsHorn(false);
-    if (e.t === 'arrive') { const st = STATIONS[e.idx]; toast(`${st.name}: ${sim.stopError() >= 0 ? '+' : ''}${sim.stopError().toFixed(1)} m from the 8-car marker`); setTimeout(() => audio.say(e.idx === STATIONS.length - 1 ? `This is ${spoken(st)}. This train terminates here.` : `This is ${spoken(st)}.`), 1500); }
+    if (e.t === 'arrive') { const st = STATIONS[e.idx]; toast(`${st.name}: ${sim.stopError() >= 0 ? '+' : ''}${sim.stopError().toFixed(1)} m from the 8-car marker`); setTimeout(() => audio.say(e.idx === sim.to ? `This is ${spoken(st)}. This train terminates here.` : `This is ${spoken(st)}.`), 1500); }
     if (e.t === 'depart') { const nx = STATIONS[e.idx + 1]; setTimeout(() => audio.say(`The next station is ${spoken(nx)}.`), 6000); }
     if (e.t === 'eb') { audio.awsHorn(false); toast(e.reason === 'overspeed' ? 'Overspeed: brake demand' : e.reason === 'aws' ? 'AWS not acknowledged: brake demand. Release with Q once stopped' : e.reason === 'guard' ? 'Emergency brake: no right away from the guard' : 'Emergency brake applied'); }
     if (e.t === 'jolt') toast('Harsh stop: ease off the brake as the train comes to a stand');
@@ -202,8 +207,76 @@ if (params.has('s')) { sim.s = +params.get('s'); sim.atStation = false; sim.door
 if (params.has('yaw')) look.yaw = +params.get('yaw'); if (params.has('pitch')) look.pitch = +params.get('pitch');
 if (params.has('oyaw')) orbit.yaw = +params.get('oyaw'); if (params.has('or')) orbit.r = +params.get('or'); if (params.has('opitch')) orbit.pitch = +params.get('opitch');
 $('loading').classList.add('hidden'); $('start').classList.remove('hidden');
-$('go').onclick = () => { $('start').classList.add('hidden'); started = true; try { audio.start(); } catch (e) { console.warn(e); } audio.say(`This is the service to London Waterloo. The next station is Oxshott.`); };
-if (params.has('auto')) { $('start').classList.add('hidden'); started = true; }
+// ---- minimap: bottom-left, centred on the train; click to expand to the whole route ----
+const MAP = (() => {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of R.path) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  x0 -= 500; x1 += 500; y0 -= 500; y1 += 500;
+  const k = 2600 / Math.max(x1 - x0, y1 - y0), W = Math.ceil((x1 - x0) * k), H = Math.ceil((y1 - y0) * k);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const X = x => (x - x0) * k, Y = y => (y1 - y) * k;
+  const poly = (p, close) => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); if (close) g.closePath(); };
+  g.fillStyle = '#e4e8dc'; g.fillRect(0, 0, W, H);
+  const AC = { wood: '#b9d0a2', scrub: '#c9d7ad', grass: '#cfe0b8', field: '#dde5c4', water: '#a9c8e6', res: '#e9e4dc', urban: '#e2dcd6', parking: '#dddddd' };
+  for (const a of R.areas) if (AC[a.k]) { poly(a.p, true); g.fillStyle = AC[a.k]; g.fill(); }
+  g.fillStyle = '#cfc6bb'; for (const b of R.buildings) { poly(b.p, true); g.fill(); }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const RW = { motorway: 3.2, trunk: 3, primary: 2.6, secondary: 2.2, tertiary: 1.9, residential: 1.3, unclassified: 1.3 };
+  for (const r of R.roads) { const w = RW[r.h]; if (!w) continue; poly(r.pts); g.strokeStyle = r.h === 'trunk' || r.h === 'primary' ? '#f2c98a' : '#ffffff'; g.lineWidth = w; g.stroke(); }
+  g.strokeStyle = '#6d6d6d'; g.lineWidth = 1.2; for (const t of R.tracks) { poly(t.pts); g.stroke(); }
+  poly(R.path); g.strokeStyle = '#c8102e'; g.lineWidth = 3.2; g.stroke();
+  return { c, X, Y, k };
+})();
+const mmEl = $('minimap'), mmBig = $('mapbig'), _mp = {};
+function drawTrain(g, px, py, yaw, r) { g.save(); g.translate(px, py); g.rotate(-yaw); g.fillStyle = '#1f4b9c'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.62, r * 0.75); g.lineTo(0, r * 0.38); g.lineTo(-r * 0.62, r * 0.75); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+function stationDots(g, tx, ty, sc, labels) {
+  STATIONS.forEach((st, i) => { pathAt(st.mid, _mp); const x = tx(MAP.X(_mp.x)), y = ty(MAP.Y(-_mp.z)); const inTrip = i >= sim.from && i <= sim.to;
+    g.fillStyle = inTrip ? '#fff' : '#bbb'; g.strokeStyle = inTrip ? '#c8102e' : '#777'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 5 * sc, 0, 7); g.fill(); g.stroke();
+    if (labels) { g.font = `600 ${13 * sc}px Helvetica, Arial`; g.fillStyle = '#16233f'; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 4; g.strokeText(st.name, x + 9 * sc, y - 7 * sc); g.fillText(st.name, x + 9 * sc, y - 7 * sc); } });
+}
+function drawMinimap() {
+  pathAt(sim.s, _mp); const cx = MAP.X(_mp.x), cy = MAP.Y(-_mp.z), yaw = _mp.yaw;
+  if (!mmBig.classList.contains('open')) {
+    const g = mmEl.getContext('2d'), S = mmEl.width, span = 1400 * MAP.k; // ~1.4 km across
+    g.clearRect(0, 0, S, S); g.drawImage(MAP.c, cx - span / 2, cy - span / 2, span, span, 0, 0, S, S);
+    const sc = S / span; stationDots(g, x => (x - cx) * sc + S / 2, y => (y - cy) * sc + S / 2, S / 220, true);
+    drawTrain(g, S / 2, S / 2, yaw, S * 0.05);
+  } else {
+    const g = mmBig.getContext('2d'), Wc = mmBig.width, Hc = mmBig.height, sc = Math.min(Wc / MAP.c.width, Hc / MAP.c.height), ox = (Wc - MAP.c.width * sc) / 2, oy = (Hc - MAP.c.height * sc) / 2;
+    g.fillStyle = '#e4e8dc'; g.fillRect(0, 0, Wc, Hc); g.drawImage(MAP.c, ox, oy, MAP.c.width * sc, MAP.c.height * sc);
+    stationDots(g, x => ox + x * sc, y => oy + y * sc, Wc / 1100, true);
+    drawTrain(g, ox + cx * sc, oy + cy * sc, yaw, Wc / 70);
+    g.font = `600 ${Wc / 55}px Helvetica, Arial`; g.fillStyle = '#16233f'; g.fillText(`${STATIONS[sim.from].name} → ${STATIONS[sim.to].name}`, Wc * 0.03, Hc * 0.05);
+    g.font = `${Wc / 85}px Helvetica, Arial`; g.fillText('Click the map to close · © OpenStreetMap contributors', Wc * 0.03, Hc * 0.05 + Wc / 45);
+  }
+}
+function sizeMaps() { const d = Math.min(2, devicePixelRatio || 1); mmEl.width = mmEl.height = Math.round(190 * d); const s = Math.min(innerWidth, innerHeight) * 0.9; mmBig.width = Math.round(s * d * (innerWidth > innerHeight ? 1.3 : 1)); mmBig.height = Math.round(s * d); mmBig.style.width = mmBig.width / d + 'px'; mmBig.style.height = mmBig.height / d + 'px'; }
+sizeMaps(); addEventListener('resize', sizeMaps);
+mmEl.addEventListener('click', e => { e.stopPropagation(); mmBig.classList.add('open'); drawMinimap(); });
+mmBig.addEventListener('click', e => { e.stopPropagation(); mmBig.classList.remove('open'); });
+for (const el of [mmEl, mmBig]) el.addEventListener('mousedown', e => e.stopPropagation());
+
+// ---- trip menu: choose where to start and where to finish ----
+function fillTripMenu() {
+  const opts = (sel) => STATIONS.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${st.name}</option>`).join('');
+  $('trip-from').innerHTML = opts(sim.from ?? 0); $('trip-to').innerHTML = opts(sim.to ?? STATIONS.length - 1);
+  const check = () => { const f = +$('trip-from').value, t = +$('trip-to').value, ok = t > f;
+    $('go').disabled = !ok; $('trip-info').textContent = ok ? `${t - f} stop${t - f > 1 ? 's' : ''} · ${((STATIONS[t].stop - STATIONS[f].stop) / 1000).toFixed(1)} km` : 'Choose a destination further towards London than the start.'; };
+  $('trip-from').onchange = $('trip-to').onchange = check; check();
+}
+function startTrip(f, t) {
+  sim.setTrip(f, t); pax.populate(sim.from, sim.to); serviced = -1; setTicks(); train.update(sim.s);
+  for (const w of sim.awsPoints) if (w.s < sim.s) sim.awsPassed.add(w.s);
+  $('start').classList.add('hidden'); started = true;
+}
+function showMenu() { fillTripMenu(); $('start').classList.remove('hidden'); }
+fillTripMenu();
+$('go').onclick = () => {
+  startTrip(+$('trip-from').value, +$('trip-to').value);
+  try { audio.start(); } catch (e) { console.warn(e); }
+  audio.say(`This is the service to London Waterloo. The next station is ${spoken(STATIONS[sim.nextIdx])}.`);
+};
+if (params.has('auto')) { if (params.has('from') || params.has('to')) startTrip(+(params.get('from') || 0), +(params.get('to') || STATIONS.length - 1)); $('start').classList.add('hidden'); started = true; }
 const TS = +(params.get('ts') || 1);
 let lcSound = 0;
 // adaptive resolution: if frames run slow (e.g. a laptop on battery) drop the pixel ratio, raise it again when there is headroom
@@ -239,6 +312,7 @@ function loop(now) {
   const nearSt = stationAt(sim.s, 60);
   audio.update(dt, sim, { view, stationNear: nearSt ? 1 : 0, road: CROSSINGS.some(c => !c.foot && Math.abs(c.s - sim.s) < 120) ? 1 : 0 });
   if (frame % 6 === 0) hud();
+  if (frame % 6 === 3) drawMinimap();
   if (toastT > 0 && (toastT -= dt) <= 0) $('h-msg').classList.remove('show');
   composer.render(dt);
   requestAnimationFrame(loop);

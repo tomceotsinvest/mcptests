@@ -43,17 +43,17 @@ const WALK = 1.25;
 export class Passengers {
   constructor(scene, train) { this.scene = scene; this.train = train; this.list = []; this.populate(); }
   clear() { for (const p of this.list) p.fig.parent?.remove(p.fig); this.list = []; }
-  populate() {
-    this.clear();
+  populate(from = 0, to = STATIONS.length - 1) {
+    this.clear(); this.from = from; this.to = to;
     const seats = []; this.train.cars.forEach((car, ci) => car.userData.seats.forEach((sp, si) => seats.push({ ci, si, sp, used: false }))); this.seats = seats;
     // on board already (from Guildford direction): destinations along the route; most ride on to London
-    for (let i = 0; i < 84; i++) { const p = this.make(rnd() < 0.62 ? 99 : 1 + (rnd() * (STATIONS.length - 1) | 0)); this.sit(p); }
+    for (let i = 0; i < 84; i++) { const p = this.make(rnd() < 0.62 ? 99 : from + 1 + (rnd() * (to - from) | 0)); this.sit(p); }
     // waiting on each platform
     STATIONS.forEach((st, si) => {
-      if (si === STATIONS.length - 1) return;
-      const n = si === 0 ? 14 : 6 + (rnd() * 8 | 0);
+      if (si < from || si >= to) return;
+      const n = si === from ? 14 : 6 + (rnd() * 8 | 0);
       for (let i = 0; i < n; i++) {
-        const p = this.make(rnd() < 0.7 ? 99 : si + 1 + (rnd() * (STATIONS.length - 1 - si) | 0)); p.from = si; p.state = 'wait';
+        const p = this.make(rnd() < 0.7 ? 99 : si + 1 + (rnd() * (to - si) | 0)); p.from = si; p.state = 'wait';
         const s = THREE.MathUtils.lerp(st.stop - 76, st.stop - 4, rnd()), u = st.side * (EDGE + rr(1.3, 3.2));
         p.pos.copy(worldAt(s, u, PLAT_H)); p.fig.position.copy(p.pos); p.yaw = rnd() * 6.28; this.scene.add(p.fig);
       }
@@ -76,7 +76,7 @@ export class Passengers {
     const st = STATIONS[si], side = st.side, doors = this.train.doorWorld(side), cars = this.train.cars;
     const doorQueue = doors.map(() => 0);
     // alighting first
-    for (const p of this.list) if (p.state === 'seated' && (p.dest === si || (si === STATIONS.length - 1 && p.dest !== 99))) {
+    for (const p of this.list) if (p.state === 'seated' && (p.dest === si || (si === this.to && p.dest !== 99))) {
       const car = cars[p.seat.ci], local = new THREE.Vector3(...[p.seat.sp[0], CAR.floor, p.seat.sp[1]]);
       const di = p.seat.ci * 2 + (Math.abs(p.seat.sp[1] - CAR.doors[0]) < Math.abs(p.seat.sp[1] - CAR.doors[1]) ? 0 : 1), dl = CAR.doors[di % 2];
       p.fig.getWorldPosition(p.pos); car.remove(p.fig); this.scene.add(p.fig); shade(p.fig, true); p.seat.used = false; p.seat = null;

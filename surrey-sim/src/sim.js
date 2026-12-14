@@ -35,11 +35,14 @@ export class Sim {
       this.sched.push({ arr, dep: arr + 60 });
     }
   }
+  // trip: start at STATIONS[from], terminate at STATIONS[to] (set by the trip menu)
+  setTrip(from, to) { this.from = Math.max(0, Math.min(from, STATIONS.length - 2)); this.to = Math.max(this.from + 1, Math.min(to, STATIONS.length - 1)); this.reset(); }
   reset() {
-    this.s = STATIONS[0].stop; this.v = 0; this.a = 0; this.realA = 0; this.aPrev = 0; this.lat = 0;
+    const f = this.from ?? 0; if (this.to === undefined) this.to = STATIONS.length - 1;
+    this.s = STATIONS[f].stop; this.v = 0; this.a = 0; this.realA = 0; this.aPrev = 0; this.lat = 0;
     this.power = 0; this.brake = 3; this.eb = false; this.notchFx = 0;
-    this.door = 1; this.doorTarget = 1; this.doorHold = false; this.doorSide = STATIONS[0].side;
-    this.stationIdx = 0; this.nextIdx = 1; this.atStation = true; this.clock = DEPART_COBHAM - 75;
+    this.door = 1; this.doorTarget = 1; this.doorHold = false; this.doorSide = STATIONS[f].side;
+    this.stationIdx = f; this.nextIdx = f + 1; this.atStation = true; this.clock = this.sched[f].dep - 75;
     this.guard = 'boarding'; this.guardT = 0; this.rightAway = false;
     this.comfort = 100; this.stops = []; this.finished = false; this.events = []; this.distance = 0; this.reversing = false;
     this.overspeedT = 0; this.interventions = 0; this.wrongStarts = 0; this.ebUses = 0; this.awsMissed = 0;
@@ -69,7 +72,7 @@ export class Sim {
     else this.door += Math.sign(this.doorTarget - this.door) * Math.min(Math.abs(this.doorTarget - this.door), dt / 2.6);
     if (this.atStation && !this.finished) {
       this.guardT += dt;
-      if (this.guard === 'boarding' && this.boardingDone && this.clock >= this.sched[this.stationIdx].dep - 8 && this.stationIdx < STATIONS.length - 1) { this.guard = 'closing'; this.doorTarget = 0; this.guardT = 0; this.emit({ t: 'doorClose' }); }
+      if (this.guard === 'boarding' && this.boardingDone && this.clock >= this.sched[this.stationIdx].dep - 8 && this.stationIdx < this.to) { this.guard = 'closing'; this.doorTarget = 0; this.guardT = 0; this.emit({ t: 'doorClose' }); }
       if (this.guard === 'closing' && this.doorTarget === 1) { this.guard = 'boarding'; }
       if (this.guard === 'closing' && this.doorsClosed && this.guardT > 4.5) { this.guard = 'ready'; this.rightAway = true; this.emit({ t: 'bell' }); }
     }
@@ -123,7 +126,7 @@ export class Sim {
     this.stops.push({ name: st.short, err, arrDelta, acc: Math.max(0, 100 - Math.abs(err) * 9), punct: Math.max(0, 100 - Math.max(0, Math.abs(arrDelta) - 15) * 0.9) });
     this.stationIdx = this.nextIdx; this.atStation = true; this.doorSide = st.side; this.doorTarget = 1; this.guard = 'boarding'; this.guardT = 0; this.rightAway = false; this.boardingDone = false;
     this.emit({ t: 'doorOpen' }); this.emit({ t: 'arrive', idx: this.stationIdx });
-    if (this.stationIdx === STATIONS.length - 1) this.emit({ t: 'terminal' });
+    if (this.stationIdx === this.to) this.emit({ t: 'terminal' });
   }
   depart() {
     this.atStation = false; this.nextIdx = this.stationIdx + 1; this.guard = 'running'; this.guardT = 0; this.rightAway = false;

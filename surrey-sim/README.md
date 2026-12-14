@@ -12,7 +12,7 @@ The project uses only static files, so any local web server works:
 cd mcptests/surrey-sim && python3 -m http.server 8123
 ```
 
-Then open http://127.0.0.1:8123 and click **Start service**. Three.js r170 is vendored in `vendor/three` (MIT licence), so the game needs no build step and no network access. The route takes several seconds to build when the page loads (about 11 s in headless tests).
+Then open http://127.0.0.1:8123. Pick where to start (**From**) and where to finish (**To**), then click **Take the train**. You can start at any station and finish at any later one. Three.js r170 is vendored in `vendor/three` (MIT licence), so the game needs no build step and no network access. The route takes several seconds to build when the page loads (about 11 s in headless tests).
 
 ## Controls
 
@@ -28,6 +28,7 @@ Then open http://127.0.0.1:8123 and click **Start service**. Three.js r170 is ve
 | X (hold) | Set back slowly, if you overrun a stop marker |
 | 1 / 2 / 3 / 4 | Cab view, saloon view, outside (drag to orbit, wheel to zoom), lineside camera |
 | Mouse drag | Look around in the cab and saloon views |
+| N, or click the minimap | Open or close the full route map. The round minimap in the bottom-left follows the train. |
 | Tab | Show or hide the HUD |
 | M | Mute |
 | R | Restart once the run is over |
