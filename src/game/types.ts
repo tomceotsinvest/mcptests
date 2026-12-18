@@ -162,6 +162,11 @@ export interface Route {
   /** rolling stats */
   boardingsToday: number;
   boardingsYesterday: number;
+  /** fare revenue accrued today / closed out yesterday (informational) */
+  revenueToday: number;
+  revenueYesterday: number;
+  /** yesterday's revenue minus estimated operating cost */
+  profitYesterday: number;
   /** load factor EMA 0..1+, drives crowding penalty in the planner */
   crowding: number;
   legacy: boolean;
@@ -379,6 +384,7 @@ export interface SaveGame {
   nextRouteId: number;
   history: DayStats[];
   achievements: string[];
+  objectives?: string[];
   happiness: number;
   carShare: number;
   cameraX: number;
@@ -438,5 +444,6 @@ export interface UISnapshot {
   difficulty: Difficulty;
   history: DayStats[];
   achievements: string[];
+  objectives: Array<{ id: string; title: string; desc: string; reward: number; done: boolean }>;
   gameOver: boolean;
 }

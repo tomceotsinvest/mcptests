@@ -32,6 +32,7 @@ import { EventSystem } from './events';
 import { Network } from './network';
 import { AmbientTraffic, congestionIndex, speedFactor } from './traffic';
 import { ACHIEVEMENTS, checkAchievements } from './achievements';
+import { checkObjectives, OBJECTIVES } from './objectives';
 import { daylight, nextWeather, seasonOf, WEATHER_EFFECTS, WEATHER_LABEL } from './weather';
 import { saveToLocal } from './saveload';
 import type { WeatherState } from '../types';
@@ -71,6 +72,7 @@ export class Engine {
   camera = { x: 0, y: 300, zoom: 0.09 };
 
   achievementsUnlocked = new Set<string>();
+  objectivesDone = new Set<string>();
   private rng: () => number;
   private routeCounters: Record<Mode, number> = { bus: 0, tram: 0, tube: 0, boat: 0 };
 
@@ -104,7 +106,7 @@ export class Engine {
     this.events = new EventSystem(makeRng(seed ^ 0xe7e7));
     this.agents = new AgentSystem(this.map, this.net, seed);
     this.ambient = new AmbientTraffic(this.map, makeRng(seed ^ 0x7a11));
-    this.minute = 6.5 * 60; // Monday 06:30
+    this.minute = 7.75 * 60; // Monday 07:45 — dawn, so the city reads at a glance
     this.weather = nextWeather(this.minute, 0, this.rng);
 
     if (save) this.restore(save);
@@ -194,6 +196,8 @@ export class Engine {
         this.net.graphDirty = true;
         this.lastGraphRebuildMin = this.minute;
       }
+
+      this.checkObjectiveProgress();
     }
 
     // Demand & agents.
@@ -220,8 +224,11 @@ export class Engine {
       shouldAlight: (agentId: number, routeId: number, stopIdx: number) =>
         this.agents.shouldAlight(agentId, routeId, stopIdx),
       onAlight: (agentId: number, stopId: number) => this.agents.onAlight(agentId, stopId, this.minute),
-      onBoard: (_agentId: number, _routeId: number, mode: Mode) => {
-        this.economy.earnFare(this.economy.fares[mode]);
+      onBoard: (_agentId: number, routeId: number, mode: Mode) => {
+        const fare = this.economy.fares[mode];
+        this.economy.earnFare(fare);
+        const route = this.net.routes[routeId];
+        if (route) route.revenueToday += fare;
         this.agents.onBoardStat();
       },
     };
@@ -230,6 +237,45 @@ export class Engine {
     // Day rollover at 03:00.
     const dayOf = (m: number) => Math.floor((m - DAY_ROLL_MIN) / MIN_PER_DAY);
     if (dayOf(this.minute) !== dayOf(prevMinute)) this.rollDay(day);
+  }
+
+  /** Check progressive objectives; pay rewards and announce completions. */
+  private checkObjectiveProgress(): void {
+    const fresh = checkObjectives(
+      {
+        customRouteCount: this.net.routes.filter((r) => r && !r.legacy).length,
+        boardingsToday: this.agents.boardingsToday,
+        hasBoat: this.net.routes.some((r) => r && r.mode === 'boat'),
+        hasCustomTube: this.net.routes.some((r) => r && r.mode === 'tube' && !r.legacy),
+        happiness: this.agents.happiness,
+      },
+      this.objectivesDone,
+    );
+    for (const obj of fresh) {
+      if (!this.economy.sandbox) this.economy.cash += obj.reward;
+      this.events.push(`🎯 Objective complete: ${obj.title} — grant of £${(obj.reward / 1e6).toFixed(0)}m awarded`, this.minute);
+    }
+    if (fresh.length) this.bump();
+  }
+
+  /** Fly the camera to frame a route. */
+  centerOnRoute(routeId: number): void {
+    const r = this.net.routes[routeId];
+    if (!r || r.path.length < 2) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of r.path) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    this.camera.x = (minX + maxX) / 2;
+    this.camera.y = (minY + maxY) / 2;
+    const span = Math.max(1200, maxX - minX, maxY - minY);
+    this.camera.zoom = Math.min(0.6, Math.max(0.07, 650 / span));
   }
 
   private congestionFor(r: Route, weatherRoad: number): number {
@@ -260,6 +306,17 @@ export class Engine {
     this.history.push(stats);
     for (const r of this.net.routes) {
       if (r) {
+        // Informational per-route P&L: revenue vs an estimated daily cost
+        // (staff + energy for a typical service day + route administration).
+        const vt = vehicleType(r.vehicleType);
+        let fleet = 0;
+        for (const v of this.net.vehicles.values()) if (v.routeId === r.id) fleet++;
+        const kmPerVehicleDay = (vt.speed * 0.65 * 3600 * 18) / 1000;
+        const scale = this.economy.inflation * DIFFICULTIES[this.difficulty].costScale;
+        const cost = (fleet * (vt.staffPerDay + kmPerVehicleDay * vt.costPerKm) + COSTS.routeAdminPerDay) * scale;
+        r.profitYesterday = r.revenueToday - cost;
+        r.revenueYesterday = r.revenueToday;
+        r.revenueToday = 0;
         r.boardingsYesterday = r.boardingsToday;
         r.boardingsToday = 0;
       }
@@ -774,6 +831,7 @@ export class Engine {
       nextRouteId: this.net.routes.length,
       history: this.history.history,
       achievements: [...this.achievementsUnlocked],
+      objectives: [...this.objectivesDone],
       happiness: this.agents.happiness,
       carShare: this.agents.carShare,
       cameraX: this.camera.x,
@@ -791,6 +849,7 @@ export class Engine {
     this.economy.policies = { ...save.policies };
     this.history.history = save.history;
     this.achievementsUnlocked = new Set(save.achievements);
+    this.objectivesDone = new Set(save.objectives ?? []);
     this.agents.happiness = save.happiness;
     this.agents.carShare = save.carShare;
     this.camera = { x: save.cameraX, y: save.cameraY, zoom: save.cameraZoom };
@@ -896,6 +955,7 @@ export class Engine {
       difficulty: this.difficulty,
       history: this.history.history,
       achievements: [...this.achievementsUnlocked],
+      objectives: OBJECTIVES.map((o) => ({ ...o, done: this.objectivesDone.has(o.id) })),
       gameOver: this.gameOver,
     };
     return this.snapshotCache;

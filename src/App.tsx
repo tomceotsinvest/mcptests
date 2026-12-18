@@ -7,6 +7,7 @@ import { Toolbar } from './ui/Toolbar';
 import { SidePanel, PanelKind } from './ui/SidePanels';
 import { Ticker } from './ui/Ticker';
 import { NewGameModal } from './ui/Modals';
+import { HintBar, ObjectivesPanel, ZoomControls } from './ui/Hud';
 import { loadFromLocal } from './game/sim/saveload';
 import type { Difficulty, SaveGame } from './game/types';
 
@@ -139,6 +140,9 @@ export default function App() {
           <TopBar engine={engine} snap={snapshot} panel={panel} setPanel={setPanel} />
           <Toolbar engine={engine} snap={snapshot} />
           <SidePanel engine={engine} snap={snapshot} panel={panel} setPanel={setPanel} />
+          <ObjectivesPanel snap={snapshot} />
+          <HintBar snap={snapshot} />
+          <ZoomControls engine={engine} />
           <Ticker news={snapshot.news} />
           {snapshot.gameOver && (
             <div className="modal-backdrop">

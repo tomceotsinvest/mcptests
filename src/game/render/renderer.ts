@@ -18,6 +18,8 @@ export class Renderer {
   private railPath = new Path2D();
   private boroughPath = new Path2D();
   private particles: { x: number; y: number; s: number }[] = [];
+  private parkLabels: { name: string; p: { x: number; y: number } }[] = [];
+  private thamesLabelAt: { x: number; y: number };
 
   constructor(private engine: Engine) {
     const map = engine.map;
@@ -54,6 +56,18 @@ export class Renderer {
     for (let i = 0; i < 130; i++) {
       this.particles.push({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() });
     }
+    // Label anchors: park centroids and a quiet stretch of the river.
+    for (const park of map.parks) {
+      let cx = 0;
+      let cy = 0;
+      for (const p of park.poly) {
+        cx += p.x;
+        cy += p.y;
+      }
+      this.parkLabels.push({ name: park.name.split('&')[0].trim(), p: { x: cx / park.poly.length, y: cy / park.poly.length } });
+    }
+    const mid = map.thames[Math.floor(map.thames.length * 0.42)];
+    this.thamesLabelAt = { x: mid.x, y: mid.y };
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -184,15 +198,24 @@ export class Renderer {
         if (!s) continue;
         const closed = s.closedUntil > engine.minute;
         if (s.mode === 'tube') {
+          const interchange = s.routes.length >= 2;
+          const rr = interchange ? tubeR * 1.22 : tubeR;
           ctx.fillStyle = closed ? '#d33' : '#ffffff';
           ctx.beginPath();
-          ctx.arc(s.p.x, s.p.y, tubeR, 0, Math.PI * 2);
+          ctx.arc(s.p.x, s.p.y, rr, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#c02020';
-          ctx.lineWidth = tubeR * 0.42;
+          ctx.strokeStyle = closed ? '#801010' : '#c02020';
+          ctx.lineWidth = rr * 0.42;
           ctx.beginPath();
-          ctx.arc(s.p.x, s.p.y, tubeR * 0.95, 0, Math.PI * 2);
+          ctx.arc(s.p.x, s.p.y, rr * 0.95, 0, Math.PI * 2);
           ctx.stroke();
+          if (interchange) {
+            ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+            ctx.lineWidth = rr * 0.18;
+            ctx.beginPath();
+            ctx.arc(s.p.x, s.p.y, rr * 1.35, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         } else if (zoom > 0.16) {
           ctx.fillStyle = closed ? '#d33' : s.mode === 'boat' ? '#1b6ca8' : '#333';
           ctx.fillRect(s.p.x - stopR / 2, s.p.y - stopR / 2, stopR, stopR);
@@ -293,6 +316,7 @@ export class Renderer {
 
     /* ---- labels (screen space) ---- */
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (zoom > 0.1) this.drawGeoLabels(ctx, cam, w, h, night);
     if (zoom > 0.13) this.drawLandmarks(ctx, cam, w, h, night);
     if (zoom > 0.3) this.drawStationLabels(ctx, cam, w, h, night);
 
@@ -302,6 +326,23 @@ export class Renderer {
       ctx.fillRect(0, 0, w, h);
     }
     this.drawWeather(ctx, w, h);
+  }
+
+  private drawGeoLabels(ctx: CanvasRenderingContext2D, cam: Camera, w: number, h: number, night: number): void {
+    ctx.textAlign = 'center';
+    ctx.font = 'italic 12px Georgia, serif';
+    ctx.fillStyle = night > 0.5 ? 'rgba(140,170,150,0.8)' : 'rgba(70,120,70,0.8)';
+    for (const label of this.parkLabels) {
+      const s = worldToScreen(cam, w, h, label.p);
+      if (s.x < -80 || s.x > w + 80 || s.y < -20 || s.y > h + 20) continue;
+      ctx.fillText(label.name, s.x, s.y);
+    }
+    const t = worldToScreen(cam, w, h, this.thamesLabelAt);
+    if (t.x > -120 && t.x < w + 120 && t.y > -20 && t.y < h + 20) {
+      ctx.font = 'italic 13px Georgia, serif';
+      ctx.fillStyle = night > 0.5 ? 'rgba(130,165,210,0.85)' : 'rgba(55,100,150,0.85)';
+      ctx.fillText('River Thames', t.x, t.y + 4);
+    }
   }
 
   private drawLandmarks(ctx: CanvasRenderingContext2D, cam: Camera, w: number, h: number, night: number): void {

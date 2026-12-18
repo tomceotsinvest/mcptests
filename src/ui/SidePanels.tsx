@@ -53,15 +53,22 @@ function Inspector({ engine, snap }: { engine: Engine; snap: UISnapshot }) {
           <button
             key={r!.id}
             className="route-row"
+            title="Click to view on the map"
             onClick={() => {
               engine.selectedRoute = r!.id;
               engine.selectedStop = -1;
+              engine.centerOnRoute(r!.id);
               engine.setTool('select');
             }}
           >
             <span className="swatch" style={{ background: r!.color }} />
             <span className="grow">{r!.name}</span>
             <span className="dim">{fmtInt(r!.boardingsYesterday)}/day</span>
+            {r!.revenueYesterday > 0 || r!.profitYesterday !== 0 ? (
+              <span className={r!.profitYesterday >= 0 ? 'good' : 'bad'}>
+                {fmtMoney(r!.profitYesterday)}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -140,6 +147,14 @@ function RouteInspector({ engine, snap }: { engine: Engine; snap: UISnapshot }) 
           <tr>
             <td>Boardings today</td>
             <td>{fmtInt(r.boardingsToday)}</td>
+          </tr>
+          <tr>
+            <td>Revenue yesterday</td>
+            <td>{fmtMoney(r.revenueYesterday)}</td>
+          </tr>
+          <tr>
+            <td>Profit yesterday</td>
+            <td className={r.profitYesterday >= 0 ? 'good' : 'bad'}>{fmtMoney(r.profitYesterday)}</td>
           </tr>
           <tr>
             <td>Crowding</td>

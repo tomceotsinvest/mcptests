@@ -133,6 +133,9 @@ export class Network {
       slowFactor: 1,
       boardingsToday: 0,
       boardingsYesterday: 0,
+      revenueToday: 0,
+      revenueYesterday: 0,
+      profitYesterday: 0,
       crowding: 0,
       legacy: false,
     };
