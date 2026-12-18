@@ -14,3 +14,7 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+## Bus network simulator
+
+`bus-sim/` contains **Busway**, a bus network planning and operations simulator on real OpenStreetMap streets. Run it with `npm run bus-sim`; see [bus-sim/README.md](bus-sim/README.md).
